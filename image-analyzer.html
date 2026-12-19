@@ -1,211 +1,74 @@
-<!DOCTYPE html>
+
+<!doctype html>
 <html lang="ja">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AOZ Image Analyzer V1.2</title>
-
+<title>AOZ Image Analyzer V2.0</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-
 <style>
-:root{
-  color-scheme:dark;
-  --bg:#101827;
-  --panel:#1d293b;
-  --line:#475569;
-  --blue:#2563eb;
-  --green:#4ade80;
-  --yellow:#fbbf24;
-}
-*{box-sizing:border-box}
-body{
-  background:var(--bg);
-  color:#eef4ff;
-  font:15px system-ui;
-  margin:14px;
-}
-h1{font-size:24px}
-h2{font-size:19px}
-section{
-  background:var(--panel);
-  padding:16px;
-  border-radius:12px;
-  margin:12px 0;
-}
-button{
-  background:var(--blue);
-  color:white;
-  border:0;
-  border-radius:8px;
-  padding:11px;
-  margin:4px;
-  font-size:14px;
-}
-button:disabled{opacity:.4}
-button.secondary{background:#475569}
-button.danger{background:#9f3535}
-input,select{
-  background:#111827;
-  color:white;
-  border:1px solid #64748b;
-  padding:9px;
-  border-radius:5px;
-  font-size:15px;
-  max-width:100%;
-}
-table{
-  border-collapse:collapse;
-  width:100%;
-}
-td,th{
-  border-bottom:1px solid var(--line);
-  padding:6px;
-  text-align:left;
-}
-td input{width:100%;min-width:95px}
-td.name{min-width:160px}
-td.check{min-width:130px}
-progress{width:100%;height:20px}
+body{background:#101827;color:#eef4ff;font:16px system-ui;margin:16px}
+section{background:#1d293b;padding:16px;border-radius:12px;margin:12px 0}
+button{background:#2563eb;color:white;border:0;border-radius:8px;padding:12px;margin:4px}
+button:disabled{opacity:.5}
+input{background:#111827;color:white;border:1px solid #64748b;padding:8px;box-sizing:border-box;max-width:100%}
+td input{width:100%;min-width:90px}
+td:first-child{width:35px}
+td:nth-child(2){min-width:150px}
+table{border-collapse:collapse;width:100%}
+td,th{padding:5px;border-bottom:1px solid #475569}
+progress{width:100%}
+.warn{color:#fbbf24}
+tr.warn input{border-color:#fbbf24}
 small{color:#a5b4c8}
-.warn{color:var(--yellow)}
-.good{color:var(--green)}
-tr.warn input{border-color:var(--yellow)}
-.thumb{
-  display:inline-flex;
-  flex-direction:column;
-  width:100px;
-  margin:5px;
-  vertical-align:top;
-}
-.thumb img{
-  width:100%;
-  height:130px;
-  object-fit:contain;
-}
-.stats{
-  display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(125px,1fr));
-  gap:8px;
-}
-.stat{
-  background:#111827;
-  padding:12px;
-  border-radius:8px;
-}
-.stat strong{
-  display:block;
-  font-size:21px;
-  margin-top:5px;
-}
-pre{
-  white-space:pre-wrap;
-  max-height:350px;
-  overflow:auto;
-}
-#preview{
-  position:fixed;
-  inset:0;
-  background:#000d;
-  z-index:100;
-  padding:20px;
-  overflow:auto;
-}
-#preview[hidden]{display:none}
-#preview img{
-  width:100%;
-  max-width:900px;
-  display:block;
-  margin:12px auto;
-}
-#previewBody{max-width:900px;margin:auto}
-.meta{
-  display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
-  gap:10px;
-}
-.meta label{display:block;margin-bottom:5px}
-.meta input{width:100%}
+pre{white-space:pre-wrap;max-height:300px;overflow:auto}
+.thumb{display:inline-flex;flex-direction:column;width:100px;margin:5px;vertical-align:top}
+.thumb img{width:100%;height:130px;object-fit:contain}
 </style>
 </head>
-
 <body>
-
-<h1>AOZ Image Analyzer V1.2</h1>
-<small>Row-based OCR / Evidence matching</small>
+<h1>AOZ Image Analyzer V2.0</h1>
 
 <section>
 <h2>1. スクリーンショット</h2>
-
 <input id="files" type="file" accept="image/*" multiple>
-
-<p><small>
-同じイベントの画像を上から順に選択してください。
-隣の画像は1〜2人重複させてください。
-</small></p>
-
+<p><small>同じイベントの画像を上から順に並べてください。隣の画像と1〜2人重複させてください。</small></p>
 <div id="thumbs"></div>
-
 <button id="start">解析開始</button>
-<button id="stop" class="secondary">停止</button>
-
+<button id="stop">停止</button>
 <progress id="bar" max="1" value="0"></progress>
 <p id="status">画像を選択してください</p>
 </section>
 
 <section>
 <h2>2. イベント情報</h2>
-<div id="meta" class="meta"></div>
+<div id="meta"></div>
 </section>
 
 <section>
 <h2>3. 集計結果</h2>
-
-<div id="stats" class="stats"></div>
+<small>--：不参加 / 0：参加・得点なし / 空欄：未認識 / 空欄は推測で補完しません</small>
+<p id="summary"></p>
 <p id="warning" class="warn"></p>
-
-<small>
---：不参加 / 0：得点なし /
-空欄：未認識 / 黄色：要確認
-</small>
-
-<p>
-<label>
-<input type="checkbox" id="onlyReview">
-要確認のみ表示
-</label>
-</p>
-
 <div style="overflow:auto">
 <table>
 <thead>
 <tr>
-<th>選択</th>
 <th>No.</th>
 <th>Player</th>
 <th>Power</th>
 <th>Points</th>
 <th>画像</th>
 <th>確認</th>
-<th>操作</th>
+<th>削除</th>
 </tr>
 </thead>
 <tbody id="rows"></tbody>
 </table>
 </div>
-
-<button id="merge">選択した行を統合</button>
 <button id="add">行を追加</button>
 <button id="csv">CSV保存</button>
 <button id="copy">表をコピー</button>
-</section>
-
-<section>
-<h2>4. 読み取り保留</h2>
-<small>
-名前・戦力の根拠が不足している行です。
-確定人数には含めません。
-</small>
-<div id="pending"></div>
 </section>
 
 <section>
@@ -215,1725 +78,725 @@ pre{
 </details>
 </section>
 
-<div id="preview" hidden>
-<div id="previewBody">
-<button id="closePreview">閉じる</button>
-<div id="previewContent"></div>
-</div>
-</div>
-
 <script>
-
 const $=id=>document.getElementById(id);
-
 const canvas=document.createElement('canvas');
-
-const ctx=canvas.getContext('2d',{
-  willReadFrequently:true
-});
+const ctx=canvas.getContext('2d',{willReadFrequently:true});
 
 const fields={
-  event:'イベント',
-  date:'開催日時',
-  participants:'参加者数',
-  members:'同盟メンバー数',
-  rank:'同盟順位',
-  alliancePoints:'同盟ポイント'
+event:'イベント',
+date:'開催日時',
+participants:'参加者数',
+members:'同盟メンバー数',
+rank:'同盟順位',
+alliancePoints:'同盟ポイント'
 };
 
 const events=[
-  ['Polar','A',/極地|遠征|Polar/i],
-  ['Frenzy','B',/激戦|カーニバル|Frenzy/i],
-  ['頂上戦争','A',/頂上|頂戦/],
-  ['鉄血のバトルフィールド','C',/鉄血|バトルフィールド/],
-  ['Wasteland','D',/荒廃|世界の対決|Wasteland/i],
-  ['DOD','A',/決戦|デルタ|DOD/i],
-  ['Void','B',/時空|Void/i],
-  ['グローバル覇権の争い','A',/グローバル|覇権/]
+['Polar','A',/極地|遠征|Polar/i],
+['Frenzy','B',/激戦|カーニバル|Frenzy/i],
+['頂上戦争','A',/頂上|頂戦/],
+['鉄血のバトルフィールド','C',/鉄血|バトルフィールド/],
+['Wasteland','D',/荒廃|世界の対決|Wasteland/i],
+['DOD','A',/決戦|デルタ|DOD/i],
+['Void','B',/時空|Void/i],
+['グローバル覇権の争い','A',/グローバル|覇権/]
 ];
 
 const layouts={
-  A:[
-    ['participants',.18,.20],
-    ['rank',.40,.20],
-    ['alliancePoints',.61,.22]
-  ],
-  B:[
-    ['members',.25,.23],
-    ['alliancePoints',.48,.40]
-  ],
-  C:[
-    ['participants',.39,.22]
-  ],
-  D:[
-    ['participants',.28,.22],
-    ['alliancePoints',.49,.27]
-  ]
+A:[['participants',.18,.20],['rank',.40,.20],['alliancePoints',.61,.22]],
+B:[['members',.28,.22],['alliancePoints',.49,.40]],
+C:[['participants',.39,.22]],
+D:[['participants',.28,.22],['alliancePoints',.49,.27]]
 };
 
-let files=[];
-let data=[];
-let pending=[];
-let issues=[];
-let selected=new Set();
-let busy=false;
-let cancel=false;
-let complete=false;
-let layout=null;
-let merged=0;
-let sequence=0;
+let files=[],data=[],busy=false,cancel=false;
+let layout=null,merged=0,boundary=null,complete=false,issues=[];
 
-function log(s){
-  $('log').textContent+=s+'\n';
-}
-
-for(const [key,label] of Object.entries(fields)){
-
-  let box=document.createElement('div');
-  box.id='field_'+key;
-
-  let l=document.createElement('label');
-  l.textContent=label;
-
-  let input;
-
-  if(key==='event'){
-
-    input=document.createElement('select');
-
-    let empty=document.createElement('option');
-    empty.value='';
-    empty.textContent='未認識';
-    input.append(empty);
-
-    for(let e of events){
-      let option=document.createElement('option');
-      option.value=e[0];
-      option.textContent=e[0];
-      input.append(option);
-    }
-
-  }else{
-
-    input=document.createElement('input');
-    input.placeholder='未認識';
-
-    if(key!=='date'){
-      input.inputMode='numeric';
-    }
-  }
-
-  input.id=key;
-
-  input.onchange=()=>{
-    if(key==='event'){
-      layout=events.find(e=>e[0]===input.value)?.[1]||null;
-      showFields();
-    }
-    summary();
-  };
-
-  box.append(l,input);
-  $('meta').append(box);
+for(const [k,l] of Object.entries(fields)){
+let p=document.createElement('p');
+let i=document.createElement('input');
+p.id='field_'+k;
+p.textContent=l+'：';
+i.id=k;
+i.placeholder='未認識';
+i.oninput=summary;
+p.append(i);
+$('meta').append(p);
 }
 
 function showFields(){
-
-  for(let k in fields){
-
-    $('field_'+k).hidden=
-      !!layout&&
-      ![
-        'event',
-        'date',
-        ...layouts[layout].map(x=>x[0])
-      ].includes(k);
-  }
+for(let k in fields){
+$('field_'+k).hidden=!!layout&&!['event','date',...layouts[layout].map(x=>x[0])].includes(k);
 }
-
-function reset(){
-
-  data=[];
-  pending=[];
-  issues=[];
-  selected.clear();
-  merged=0;
-  sequence=0;
-  complete=false;
-  layout=null;
-
-  for(let k in fields){
-    $(k).value='';
-  }
-
-  $('log').textContent='';
-  $('bar').value=0;
-
-  showFields();
 }
 
 function thumbnails(){
-
-  let d=$('thumbs');
-  d.replaceChildren();
-
-  files.forEach((f,i)=>{
-
-    let box=document.createElement('div');
-    box.className='thumb';
-
-    let im=document.createElement('img');
-    im.src=f.url;
-
-    let label=document.createElement('span');
-    label.textContent='画像 '+(i+1);
-
-    box.append(im,label);
-
-    for(let delta of [-1,1]){
-
-      let b=document.createElement('button');
-
-      b.textContent=delta<0?'←':'→';
-
-      b.disabled=
-        busy||
-        i+delta<0||
-        i+delta>=files.length;
-
-      b.onclick=()=>{
-
-        [files[i],files[i+delta]]=
-        [files[i+delta],files[i]];
-
-        reset();
-        thumbnails();
-        render();
-
-        $('status').textContent=
-          '順番を変更しました。解析してください。';
-      };
-
-      box.append(b);
-    }
-
-    d.append(box);
-  });
+let d=$('thumbs');
+d.replaceChildren();
+files.forEach((f,i)=>{
+let box=document.createElement('div');
+box.className='thumb';
+let im=document.createElement('img');
+im.src=f.url;
+let label=document.createElement('span');
+label.textContent=`画像 ${i+1}`;
+box.append(im,label);
+for(let delta of [-1,1]){
+let b=document.createElement('button');
+b.textContent=delta<0?'←':'→';
+b.disabled=busy||i+delta<0||i+delta>=files.length;
+b.onclick=()=>{
+[files[i],files[i+delta]]=[files[i+delta],files[i]];
+complete=false;
+thumbnails();
+summary();
+};
+box.append(b);
+}
+d.append(box);
+});
 }
 
 $('files').onchange=()=>{
-
-  if(busy)return;
-
-  files.forEach(f=>URL.revokeObjectURL(f.url));
-
-  files=[...$('files').files].map(f=>({
-    name:f.name,
-    url:URL.createObjectURL(f)
-  }));
-
-  reset();
-  thumbnails();
-  render();
-
-  $('status').textContent=
-    files.length+'枚選択済み';
+if(busy)return;
+files.forEach(f=>URL.revokeObjectURL(f.url));
+files=[...$('files').files].map(f=>({
+name:f.name,
+url:URL.createObjectURL(f)
+}));
+data=[];
+issues=[];
+complete=false;
+layout=null;
+merged=0;
+for(let k in fields)$(k).value='';
+showFields();
+thumbnails();
+render();
+$('status').textContent=`${files.length}枚選択済み`;
 };
 
 async function load(f){
-
-  let im=new Image();
-
-  im.src=f.url;
-  await im.decode();
-
-  canvas.width=im.naturalWidth;
-  canvas.height=im.naturalHeight;
-
-  ctx.drawImage(im,0,0);
+let im=new Image();
+im.src=f.url;
+await im.decode();
+canvas.width=1003;
+canvas.height=Math.round(im.naturalHeight*1003/im.naturalWidth);
+ctx.drawImage(im,0,0,canvas.width,canvas.height);
 }
 
 function crop(x,y,w,h,scale=2,mode=0){
-
-  x=Math.max(0,x);
-  y=Math.max(0,y);
-  w=Math.min(w,1-x);
-  h=Math.min(h,1-y);
-
-  let c=document.createElement('canvas');
-
-  c.width=Math.max(1,Math.round(canvas.width*w*scale));
-  c.height=Math.max(1,Math.round(canvas.height*h*scale));
-
-  let g=c.getContext('2d');
-
-  g.drawImage(
-    canvas,
-    canvas.width*x,
-    canvas.height*y,
-    canvas.width*w,
-    canvas.height*h,
-    0,0,c.width,c.height
-  );
-
-  if(mode===3)return c;
-
-  let im=g.getImageData(0,0,c.width,c.height);
-
-  let threshold=
-    mode===2?85:
-    mode===1?110:145;
-
-  for(let i=0;i<im.data.length;i+=4){
-
-    let r=im.data[i];
-    let gr=im.data[i+1];
-    let b=im.data[i+2];
-
-    let ink=
-      r*.299+gr*.587+b*.114>threshold||
-      (gr>85&&gr>r*1.2&&gr>b*1.15);
-
-    im.data[i]=
-    im.data[i+1]=
-    im.data[i+2]=ink?0:255;
-  }
-
-  g.putImageData(im,0,0);
-
-  return c;
+let c=document.createElement('canvas');
+c.width=Math.round(canvas.width*w*scale);
+c.height=Math.round(canvas.height*h*scale);
+let g=c.getContext('2d');
+g.drawImage(canvas,canvas.width*x,canvas.height*y,canvas.width*w,canvas.height*h,0,0,c.width,c.height);
+let im=g.getImageData(0,0,c.width,c.height);
+for(let i=0;i<im.data.length;i+=4){
+let [r,bg,b]=[im.data[i],im.data[i+1],im.data[i+2]];
+let ink=r*.299+bg*.587+b*.114>(mode?110:145)||(bg>85&&bg>r*1.2&&bg>b*1.15);
+im.data[i]=im.data[i+1]=im.data[i+2]=ink?0:255;
+}
+g.putImageData(im,0,0);
+return c;
 }
 
 function num(s){
-
-  let t=String(s??'')
-    .normalize('NFKC')
-    .trim()
-    .replace(/[,.\s]/g,'');
-
-  if(!/^\d+$/.test(t))return null;
-
-  let n=Number(t);
-
-  return Number.isSafeInteger(n)?n:null;
+let t=String(s??'').normalize('NFKC').trim().replace(/[, .\s]/g,'');
+return /^\d+$/.test(t)&&Number.isSafeInteger(Number(t))?Number(t):null;
 }
 
 function point(s){
-
-  let t=String(s??'')
-    .normalize('NFKC')
-    .trim();
-
-  if(t&&/^[-—–−ー\s]+$/.test(t)){
-    return '--';
-  }
-
-  return num(t);
+let t=String(s??'').trim();
+return t&&/^[-—–−ー_\s]+$/.test(t)?'--':num(t);
 }
 
 function norm(s){
-
-  return String(s??'')
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu,'');
+return String(s).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 }
 
 function sim(a,b){
-
-  a=norm(a);
-  b=norm(b);
-
-  if(!a||!b)return 0;
-
-  let d=Array.from(
-    {length:a.length+1},
-    (_,i)=>[i]
-  );
-
-  for(let j=1;j<=b.length;j++){
-    d[0][j]=j;
-  }
-
-  for(let i=1;i<=a.length;i++){
-
-    for(let j=1;j<=b.length;j++){
-
-      d[i][j]=Math.min(
-        d[i-1][j]+1,
-        d[i][j-1]+1,
-        d[i-1][j-1]+(a[i-1]!==b[j-1])
-      );
-    }
-  }
-
-  return 1-d[a.length][b.length]/
-    Math.max(a.length,b.length);
+a=norm(a);
+b=norm(b);
+if(!a||!b)return 0;
+let d=Array.from({length:a.length+1},(_,i)=>[i]);
+for(let j=1;j<=b.length;j++)d[0][j]=j;
+for(let i=1;i<=a.length;i++){
+for(let j=1;j<=b.length;j++){
+d[i][j]=Math.min(
+d[i-1][j]+1,
+d[i][j-1]+1,
+d[i-1][j-1]+(a[i-1]!==b[j-1])
+);
+}
+}
+return 1-d[a.length][b.length]/Math.max(a.length,b.length);
 }
 
-function suffix(a,b,min=5){
-
-  a=String(a??'');
-  b=String(b??'');
-
-  if(a.length<b.length)[a,b]=[b,a];
-
-  return b.length>=min&&
-    a.length===b.length+1&&
-    a.endsWith(b);
-}
-
-function unique(a){
-
-  return [...new Set(
-    a.filter(v=>v!==null&&v!==undefined&&v!=='')
-  )];
+function suffix(a,b,min){
+a=String(a??'');
+b=String(b??'');
+if(a.length<b.length)[a,b]=[b,a];
+return b.length>=min&&a.length===b.length+1&&a.endsWith(b);
 }
 
 function vote(a){
-
-  let m=new Map();
-
-  for(let v of a){
-
-    if(v===null||v===undefined||v==='')continue;
-
-    m.set(v,(m.get(v)||0)+1);
-  }
-
-  return [...m]
-    .sort((a,b)=>b[1]-a[1])[0]?.[0]??null;
+let m=new Map();
+for(let x of a)m.set(x,(m.get(x)||0)+1);
+return [...m].sort((a,b)=>b[1]-a[1])[0]?.[0]??null;
 }
 
-function lines(d){
-
-  return (d.lines||[])
-    .map(l=>({
-      text:l.text.trim(),
-      y:(l.bbox.y0+l.bbox.y1)/2,
-      confidence:l.confidence??0
-    }))
-    .filter(l=>l.text)
-    .sort((a,b)=>a.y-b.y);
-}
-
-async function recognize(w,c,psm='7',whitelist=''){
-
-  await w.setParameters({
-    tessedit_pageseg_mode:psm,
-    tessedit_char_whitelist:whitelist
-  });
-
-  return (await w.recognize(c)).data;
-}
-
-const digits='0123456789,';
-const scoreChars='0123456789,-';
-
-function extractPower(s){
-
-  let m=String(s).match(/\d[\d,. ]{5,}\d/g);
-
-  if(!m)return null;
-
-  let values=m.map(num)
-    .filter(v=>v!==null&&v>=1000000);
-
-  return values.length?values[0]:null;
-}
-
-function extractDate(text){
-
-  let t=text.normalize('NFKC');
-
-  let m=t.match(
-    /(20\d{2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})\s+(\d{1,2})\s*[:：]\s*(\d{2})/
-  );
-
-  if(!m)return '';
-
-  if(
-    +m[2]<1||+m[2]>12||
-    +m[3]<1||+m[3]>31||
-    +m[4]>23||+m[5]>59
-  )return '';
-
-  return m[1]+'-'+
-    m[2].padStart(2,'0')+'-'+
-    m[3].padStart(2,'0')+' '+
-    m[4].padStart(2,'0')+':'+m[5];
-}
-
-async function header(w,page){
-
-  let titles=[];
-
-  for(let mode of [0,1]){
-
-    let r=await recognize(
-      w,
-      crop(.10,0,.80,.12,2,mode),
-      '6'
-    );
-
-    titles.push(r.text);
-
-    log('HEADER '+(page+1)+' '+r.text);
-  }
-
-  let text=titles.join('\n');
-
-  let e=events.find(e=>
-    e[2].test(text.replace(/\s/g,''))
-  );
-
-  if(e){
-
-    if($('event').value&&$('event').value!==e[0]){
-      issues.push('画像'+(page+1)+'：イベント不一致');
-      return false;
-    }
-
-    $('event').value=e[0];
-    layout=e[1];
-
-    showFields();
-  }
-
-  let date=extractDate(text);
-
-  if(date){
-
-    if($('date').value&&$('date').value!==date){
-      issues.push('画像'+(page+1)+'：開催日時不一致');
-      return false;
-    }
-
-    $('date').value=date;
-  }
-
-  if(!layout)return true;
-
-  for(let [key,x,width] of layouts[layout]){
-
-    if($(key).value)continue;
-
-    let vals=[];
-
-    for(let y of [.137,.148,.159]){
-
-      for(let mode of [0,1]){
-
-        let r=await recognize(
-          w,
-          crop(x,y,width,.032,3,mode),
-          '7',
-          digits
-        );
-
-        let n=num(r.text);
-
-        if(n===null)continue;
-
-        if(
-          (key==='members'||key==='participants')&&
-          (n<1||n>300)
-        )continue;
-
-        if(key==='rank'&&(n<1||n>10000)){
-          continue;
-        }
-
-        if(
-          key==='alliancePoints'&&
-          layout==='B'&&
-          n<1000000
-        )continue;
-
-        vals.push(n);
-      }
-    }
-
-    let v=vote(vals);
-
-    if(v!==null){
-
-      $(key).value=v;
-
-      if(unique(vals).length>1){
-
-        issues.push(
-          fields[key]+'の認識候補：'+
-          unique(vals).join(' / ')
-        );
-      }
-    }
-  }
-
-  return true;
-}
-
-function samePage(a,b){
-
-  return a.obs.some(x=>
-    b.obs.some(y=>x.page===y.page)
-  );
+function separate(a,b){
+return a.obs.some(x=>b.obs.some(y=>x.page===y.page&&Math.abs(x.y-y.y)>.045));
 }
 
 function adjacent(a,b){
-
-  return a.obs.some(x=>
-    b.obs.some(y=>Math.abs(x.page-y.page)<=1)
-  );
+return a.obs.some(x=>b.obs.some(y=>Math.abs(x.page-y.page)<=1));
 }
 
-function sameScore(a,b){
-
-  return typeof a.points==='number'&&
-    typeof b.points==='number'&&
-    a.points>0&&
-    a.points===b.points;
+function compatible(a,b){
+return a.points===null||b.points===null||a.points===b.points;
 }
 
-function samePower(a,b){
-
-  return a.power!==null&&
-    b.power!==null&&
-    a.power===b.power;
+function duplicate(a,b){
+if(separate(a,b))return false;
+let n=norm(a.name),m=norm(b.name);
+if(n&&n===m&&!a.name.startsWith('Unknown_')&&!b.name.startsWith('Unknown_'))return true;
+if(!compatible(a,b)||!adjacent(a,b))return false;
+let power=a.power!==null&&a.power===b.power;
+return (power&&sim(n,m)>=.75)||(suffix(n,m,5)&&suffix(a.power,b.power,7));
 }
 
-function matchStrength(a,b){
-
-  if(samePage(a,b))return 0;
-
-  if(!adjacent(a,b))return 0;
-
-  let n=norm(a.name);
-  let m=norm(b.name);
-
-  let nameSim=sim(n,m);
-
-  let power=samePower(a,b);
-  let score=sameScore(a,b);
-
-  if(n&&m&&n===m){
-
-    if(power||score)return 100;
-
-    if(
-      a.points===b.points||
-      a.points===null||
-      b.points===null
-    )return 90;
-
-    return 0;
-  }
-
-  if(power&&score)return 95;
-
-  if(power&&nameSim>=.8)return 90;
-
-  if(
-    power&&suffix(n,m,5)
-  )return 90;
-
-  if(
-    score&&nameSim>=.85
-  )return 85;
-
-  if(
-    score&&
-    suffix(n,m,5)&&
-    suffix(a.power,b.power,7)
-  )return 85;
-
-  return 0;
+function add(n,p,s,page,y){
+let r={
+name:n,power:p,points:s,
+obs:[{page,y}],
+names:[n],
+powers:p===null?[]:[p],
+scores:s===null?[]:[s],
+inferred:false,
+conflict:false,
+possible:false
+};
+let a=data.find(x=>duplicate(x,r));
+if(!a){
+data.push(r);
+return;
+}
+a.obs.push(...r.obs);
+a.names.push(n);
+if(p!==null)a.powers.push(p);
+if(s!==null)a.scores.push(s);
+let old=a.name;
+a.name=vote(a.names);
+if(suffix(norm(old),norm(n),5)){
+a.name=norm(old).length>norm(n).length?old:n;
+}
+a.power=vote(a.powers);
+a.points=vote(a.scores);
+a.conflict=new Set(a.scores).size>1;
+merged++;
+$('log').textContent+=`統合: ${n} → ${a.name}\n`;
 }
 
-function makeRow(o){
-
-  return {
-    id:++sequence,
-    name:o.name||'',
-    power:o.power??null,
-    points:o.points??null,
-    obs:[o],
-    names:o.name?[o.name]:[],
-    powers:o.power===null?[]:[o.power],
-    scores:o.scores||[],
-    possible:false,
-    conflict:unique(o.scores||[]).length>1,
-    confirmed:false
-  };
+function lines(d){
+return (d.lines||[]).map(l=>({
+text:l.text.trim(),
+y:(l.bbox.y0+l.bbox.y1)/2
+})).filter(l=>l.text).sort((a,b)=>a.y-b.y);
 }
 
-function combine(a,b){
+async function header(w){
+await w.setParameters({
+tessedit_pageseg_mode:'6',
+tessedit_char_whitelist:''
+});
+let r=await w.recognize(crop(.12,0,.76,184/canvas.height,3,1));
+let text=r.data.text.normalize('NFKC');
+$('log').textContent+='HEADER '+text+'\n';
 
-  a.obs.push(...b.obs);
-
-  a.names.push(...b.names);
-  a.powers.push(...b.powers);
-  a.scores.push(...b.scores);
-
-  let best=vote(a.names)||'';
-
-  for(let n of a.names){
-
-    if(
-      suffix(norm(best),norm(n),5)&&
-      norm(n).length>norm(best).length
-    ){
-      best=n;
-    }
-  }
-
-  a.name=best;
-  a.power=vote(a.powers);
-  a.points=vote(a.scores);
-
-  a.conflict=unique(a.scores).length>1;
-
-  a.confirmed=false;
-
-  merged++;
-
-  log('統合：'+b.name+' → '+a.name);
+let e=events.find(e=>e[2].test(text.replace(/\s/g,'')));
+if(e){
+$('event').value=e[0];
+layout=e[1];
+showFields();
 }
 
-function insertRow(r){
+let m=text.match(/(20\d{2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})\s+(\d{1,2})\s*[:：]\s*(\d{2})/);
 
-  let matches=data
-    .map(a=>({
-      row:a,
-      strength:matchStrength(a,r)
-    }))
-    .filter(x=>x.strength>=85)
-    .sort((a,b)=>b.strength-a.strength);
-
-  if(
-    matches.length===1||
-    (
-      matches.length>1&&
-      matches[0].strength>matches[1].strength
-    )
-  ){
-
-    combine(matches[0].row,r);
-
-  }else{
-
-    data.push(r);
-  }
+if(m&&+m[2]>=1&&+m[2]<=12&&+m[3]>=1&&+m[3]<=31&&+m[4]<24&&+m[5]<60){
+$('date').value=`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')} ${m[4].padStart(2,'0')}:${m[5]}`;
 }
 
-function buildAnchors(left,right){
+if(!layout)return;
 
-  let L=lines(left);
-  let R=lines(right);
+await w.setParameters({
+tessedit_pageseg_mode:'7',
+tessedit_char_whitelist:'0123456789,'
+});
 
-  let anchors=[];
-
-  for(let i=0;i<L.length;i++){
-
-    let p=extractPower(L[i].text);
-
-    if(p===null)continue;
-
-    let y=.22+L[i].y/(2*canvas.height);
-
-    let previous=L[i-1];
-
-    let name='';
-
-    if(previous){
-
-      let distance=
-        (L[i].y-previous.y)/(2*canvas.height);
-
-      if(
-        distance>0&&
-        distance<.05&&
-        extractPower(previous.text)===null
-      ){
-        name=previous.text;
-      }
-    }
-
-    let center=y-.018;
-
-    if(previous&&name){
-
-      center=.22+
-        (previous.y+L[i].y)/(4*canvas.height);
-    }
-
-    if(center<.225||center>.96)continue;
-
-    let existing=anchors.find(a=>
-      Math.abs(a.y-center)<.035
-    );
-
-    if(existing)continue;
-
-    anchors.push({
-      y:center,
-      name,
-      power:p,
-      scores:[],
-      source:'left'
-    });
-  }
-
-  anchors.sort((a,b)=>a.y-b.y);
-
-  let used=new Set();
-
-  for(let q of R){
-
-    let s=point(q.text);
-
-    if(s===null)continue;
-
-    let y=.22+q.y/(2*canvas.height);
-
-    let a=anchors
-      .filter(a=>
-        !used.has(a)&&
-        Math.abs(a.y-y)<.04
-      )
-      .sort((a,b)=>
-        Math.abs(a.y-y)-Math.abs(b.y-y)
-      )[0];
-
-    if(a){
-
-      a.scores.push(s);
-      a.scoreY=y;
-
-      used.add(a);
-
-    }else{
-
-      if(y<.24||y>.95)continue;
-
-      anchors.push({
-        y,
-        scoreY:y,
-        name:'',
-        power:null,
-        scores:[s],
-        source:'right'
-      });
-    }
-  }
-
-  anchors.sort((a,b)=>a.y-b.y);
-
-  return anchors;
+for(let [k,x,width] of layouts[layout]){
+let vals=[];
+for(let mode of [0,1]){
+let a=await w.recognize(crop(x,223/canvas.height,width,52/canvas.height,3,mode));
+let n=num(a.data.text);
+if(n!==null)vals.push(n);
+}
+if(vals.length){
+$(k).value=vals[0];
+if(new Set(vals).size>1){
+issues.push(`${fields[k]}の認識候補: ${vals.join(' / ')}`);
+}
+}
 }
 
-function estimatePitch(anchors){
-
-  let gaps=[];
-
-  for(let i=1;i<anchors.length;i++){
-
-    let gap=anchors[i].y-anchors[i-1].y;
-
-    if(gap>=.065&&gap<=.14){
-      gaps.push(gap);
-    }
-  }
-
-  if(!gaps.length)return .09;
-
-  gaps.sort((a,b)=>a-b);
-
-  return gaps[Math.floor(gaps.length/2)];
+await w.setParameters({
+tessedit_char_whitelist:'',
+tessedit_pageseg_mode:'11'
+});
 }
 
-async function readRow(w,a,page,pitch){
+function detect(){
+let h=canvas.height;
+let pix=ctx.getImageData(510,0,130,h).data;
+let s=new Float64Array(h);
+let d=new Float64Array(h);
 
-  let center=a.y;
-
-  let half=Math.min(.052,pitch*.46);
-
-  let top=Math.max(.22,center-half);
-  let bottom=Math.min(.97,center+half);
-
-  let names=a.name?[a.name]:[];
-  let powers=a.power===null?[]:[a.power];
-  let scores=[...a.scores];
-
-  if(!a.name||a.power===null){
-
-    for(let mode of [0,1]){
-
-      let r=await recognize(
-        w,
-        crop(.23,top,.42,bottom-top,3,mode),
-        '6'
-      );
-
-      let parts=r.text
-        .split('\n')
-        .map(x=>x.trim())
-        .filter(Boolean);
-
-      let ix=parts.findIndex(x=>
-        extractPower(x)!==null
-      );
-
-      if(ix>=0){
-
-        powers.push(extractPower(parts[ix]));
-
-        if(ix>0){
-          names.push(parts.slice(0,ix).join(' '));
-        }
-      }
-    }
-  }
-
-  let scoreY=a.scoreY??center;
-
-  let scoreHalf=Math.min(.033,pitch*.35);
-
-  let st=Math.max(.22,scoreY-scoreHalf);
-  let sb=Math.min(.97,scoreY+scoreHalf);
-
-  for(let mode of [0,1]){
-
-    let r=await recognize(
-      w,
-      crop(.64,st,.25,sb-st,3,mode),
-      '7',
-      scoreChars
-    );
-
-    let s=point(r.text);
-
-    if(s!==null)scores.push(s);
-  }
-
-  if(
-    scores.length===0||
-    unique(scores).length>1
-  ){
-
-    let r=await recognize(
-      w,
-      crop(.64,st,.25,sb-st,3,2),
-      '7',
-      scoreChars
-    );
-
-    let s=point(r.text);
-
-    if(s!==null)scores.push(s);
-  }
-
-  let name=vote(names)||'';
-  let power=vote(powers);
-  let points=vote(scores);
-
-  let observation={
-    page,
-    y:center,
-    top,
-    bottom,
-    name,
-    power,
-    points,
-    scores,
-    source:a.source
-  };
-
-  log(
-    'ROW '+(page+1)+' '+
-    name+' | '+power+' | '+
-    unique(scores).join('/')
-  );
-
-  return makeRow(observation);
+for(let y=0;y<h;y++){
+for(let x=0;x<130;x++){
+let i=(y*130+x)*4;
+s[y]+=(pix[i]+pix[i+1]+pix[i+2])/390;
+}
 }
 
-async function parsePage(w,page){
+for(let y=1;y<h-1;y++)d[y]=s[y+1]-s[y-1];
 
-  let left=await recognize(
-    w,
-    crop(.23,.22,.42,.75,2,0),
-    '11'
-  );
+let best=0,quality=-1;
 
-  let right=await recognize(
-    w,
-    crop(.64,.22,.25,.75,2,0),
-    '11',
-    scoreChars
-  );
+for(let phase=0;phase<143;phase++){
+let q=0;
+for(let y=340+phase;y<h-110;y+=143){
+q+=Math.max(0,...d.slice(y-2,y+3));
+}
+if(q>quality){
+quality=q;
+best=phase;
+}
+}
 
-  log('画像 '+(page+1));
-  log(left.text);
-  log(right.text);
+let ys=[];
 
-  let anchors=buildAnchors(left,right);
+for(let y=340+best-143;y<h-100;y+=143){
+if(y<337)continue;
+let z=y;
+for(let k=y-3;k<=y+3;k++){
+if(d[k]>d[z])z=k;
+}
+if(d[z]>6&&z+108<Math.min(h-12,1493)){
+ys.push(z);
+}
+}
 
-  let pitch=estimatePitch(anchors);
+return ys;
+}
 
-  let pageRows=[];
+function patch(x,y,w,h,mode=1){
+return crop(x/1003,y/canvas.height,w/1003,h/canvas.height,2.5,mode);
+}
 
-  for(let i=0;i<anchors.length;i++){
+function fingerprint(y){
+let c=document.createElement('canvas');
+c.width=96;
+c.height=24;
+let g=c.getContext('2d');
+g.drawImage(canvas,245,y+24,390,76,0,0,96,24);
+let p=g.getImageData(0,0,96,24).data;
+return Array.from({length:2304},(_,i)=>
+Math.max(p[i*4],p[i*4+1],p[i*4+2])>115?1:0
+);
+}
 
-    if(cancel)break;
+function distance(a,b){
+if(!a||!b)return 1;
+let diff=0,ink=0;
+for(let i=0;i<a.length;i++){
+diff+=a[i]!==b[i];
+ink+=a[i]||b[i];
+}
+return diff/Math.max(1,ink);
+}
 
-    $('status').textContent=
-      '画像 '+(page+1)+'/'+files.length+
-      '　行 '+(i+1)+'/'+anchors.length;
+async function read(w,c,white=''){
+await w.setParameters({
+tessedit_pageseg_mode:'7',
+tessedit_char_whitelist:white,
+preserve_interword_spaces:'1'
+});
+let r=await w.recognize(c);
+return {
+text:r.data.text.trim(),
+confidence:r.data.confidence
+};
+}
 
-    let r=await readRow(
-      w,anchors[i],page,pitch
-    );
+async function parse(w,page){
+let ys=detect();
 
-    let near=pageRows.find(a=>
-      Math.abs(a.obs[0].y-r.obs[0].y)<pitch*.45
-    );
+if(!ys.length){
+issues.push(`画像${page+1}: 枠未検出`);
+return;
+}
 
-    if(near){
+for(let j=0;j<ys.length&&!cancel;j++){
+let y=ys[j];
+let fp=fingerprint(y);
 
-      combine(near,r);
+$('status').textContent=`画像 ${page+1}/${files.length}・行 ${j+1}/${ys.length}`;
 
-    }else{
+let n=await read(w,patch(244,y+25,400,40));
+let p=await read(w,patch(291,y+66,250,40),'0123456789,');
+let q=await read(w,patch(650,y+43,190,40),'0123456789,-');
 
-      pageRows.push(r);
-    }
-  }
+let power=num(p.text);
+let points=point(q.text);
 
-  for(let r of pageRows){
+if(power===null||p.confidence<85){
+let alt=await read(w,patch(289,y+65,255,43,0),'0123456789,');
+if(num(alt.text)!==null&&alt.confidence>p.confidence){
+p=alt;
+power=num(p.text);
+}
+}
 
-    if(!r.name&&r.power===null){
+if(points===null||q.confidence<85){
+let alt=await read(w,patch(645,y+42,200,43,0),'0123456789,-');
+if(point(alt.text)!==null&&(points===null||alt.confidence>q.confidence)){
+q=alt;
+points=point(q.text);
+}
+}
 
-      pending.push(r);
-      continue;
-    }
+let r={
+name:n.text,
+power,
+points,
+obs:[{page,y:y/canvas.height}],
+scores:points===null?[]:[points],
+fp,
+confidence:n.confidence,
+low:n.confidence<75||p.confidence<75||(points!=='--'&&q.confidence<75),
+conflict:false
+};
 
-    insertRow(r);
-  }
+let candidates=data.filter(a=>
+!a.obs.some(o=>o.page===page)&&(
+(distance(a.fp,fp)<.30&&a.power===power&&power!==null)||
+(a.power===power&&power!==null&&a.name===r.name&&r.name.length>0)
+)
+);
 
-  if(!anchors.length){
+let a=candidates.length===1?candidates[0]:null;
 
-    issues.push(
-      '画像'+(page+1)+'：行を検出できません'
-    );
-  }
+if(a){
+a.obs.push(...r.obs);
 
-  if(pageRows.length>1){
+if(points!==null&&!a.scores.includes(points)){
+a.scores.push(points);
+}
 
-    for(let i=1;i<pageRows.length;i++){
+a.conflict=a.scores.length>1;
 
-      let gap=
-        pageRows[i].obs[0].y-
-        pageRows[i-1].obs[0].y;
+if(a.points===null)a.points=points;
 
-      if(gap>pitch*1.65){
+if(n.confidence>a.confidence&&n.text){
+a.name=n.text;
+a.confidence=n.confidence;
+}
 
-        issues.push(
-          '画像'+(page+1)+
-          '：行の読み取り漏れの可能性'
-        );
+a.low=a.low&&r.low;
+merged++;
 
-        break;
-      }
-    }
-  }
+}else{
+data.push(r);
+}
+
+$('log').textContent+=`画像${page+1} y=${y}: ${n.text} | ${p.text} | ${q.text}\n`;
+}
 }
 
 function review(){
+for(let r of data)r.possible=false;
 
-  for(let r of data){
+for(let i=0;i<data.length;i++){
+for(let j=i+1;j<data.length;j++){
+let a=data[i],b=data[j];
 
-    r.possible=false;
-    r.candidates=[];
-  }
-
-  for(let i=0;i<data.length;i++){
-
-    for(let j=i+1;j<data.length;j++){
-
-      let a=data[i];
-      let b=data[j];
-
-      if(samePage(a,b))continue;
-
-      let s=sim(a.name,b.name);
-
-      let candidate=
-        (samePower(a,b)&&sameScore(a,b))||
-        (samePower(a,b)&&adjacent(a,b))||
-        (s>=.85)||
-        (
-          s>=.65&&
-          (
-            sameScore(a,b)||
-            suffix(a.power,b.power,7)
-          )
-        );
-
-      if(candidate){
-
-        a.possible=true;
-        b.possible=true;
-
-        a.candidates.push(b.name||'名前不明');
-        b.candidates.push(a.name||'名前不明');
-      }
-    }
-  }
+if(!separate(a,b)&&adjacent(a,b)&&sim(a.name,b.name)>=.65&&
+(a.power===b.power||suffix(a.power,b.power,7)||a.points===b.points)){
+a.possible=b.possible=true;
+}
+}
+}
 }
 
 function needs(r){
-
-  if(r.confirmed)return false;
-
-  return !r.name||
-    r.power===null||
-    r.points===null||
-    r.conflict||
-    r.possible;
+return !r.name||
+r.name.startsWith('Unknown_')||
+r.power===null||
+r.points===null||
+r.conflict||
+r.possible||
+r.low;
 }
 
 function summary(){
+let p=data.filter(r=>typeof r.points==='number');
+let a=data.filter(r=>r.points==='--');
+let total=p.reduce((s,r)=>s+r.points,0);
+let official=num($('participants').value);
+let members=num($('members').value);
+let ap=num($('alliancePoints').value);
 
-  let participated=data.filter(r=>
-    typeof r.points==='number'
-  );
+$('summary').textContent=
+`検出 ${data.length}人 / 参加 ${p.length}人 / 不参加 ${a.length}人 / 要確認 ${data.filter(needs).length}人 / 重複統合 ${merged}回 / 個人得点合計 ${total.toLocaleString()}`;
 
-  let absent=data.filter(r=>r.points==='--');
+let m=[...issues];
 
-  let unknown=data.filter(r=>r.points===null);
+if(!complete)m.push('解析未完了');
 
-  let total=participated.reduce(
-    (s,r)=>s+r.points,0
-  );
-
-  let reviewCount=data.filter(needs).length;
-
-  let stats=[
-    ['検出人数',data.length+'人'],
-    ['参加者',participated.length+'人'],
-    ['不参加',absent.length+'人'],
-    ['未認識',unknown.length+'人'],
-    ['要確認',reviewCount+'人'],
-    ['保留',pending.length+'件'],
-    ['重複統合',merged+'回'],
-    ['個人得点合計',total.toLocaleString()]
-  ];
-
-  $('stats').replaceChildren();
-
-  for(let [label,value] of stats){
-
-    let box=document.createElement('div');
-    box.className='stat';
-
-    let small=document.createElement('small');
-    small.textContent=label;
-
-    let strong=document.createElement('strong');
-    strong.textContent=value;
-
-    box.append(small,strong);
-    $('stats').append(box);
-  }
-
-  let warnings=[...issues];
-
-  if(!complete)warnings.push('解析未完了');
-
-  if(!$('event').value||!$('date').value){
-    warnings.push('イベント情報を確認してください');
-  }
-
-  let official=num($('participants').value);
-  let members=num($('members').value);
-  let ap=num($('alliancePoints').value);
-
-  if(official!==null){
-
-    let diff=official-participated.length;
-
-    warnings.push(
-      diff===0
-        ?'公式参加者数と一致'
-        :'公式参加者との差：'+diff+'人'
-    );
-  }
-
-  if(members!==null){
-
-    let diff=members-data.length;
-
-    warnings.push(
-      diff===0
-        ?'公式メンバー数と一致'
-        :'公式メンバーとの差：'+diff+'人'
-    );
-  }
-
-  if(layout==='B'&&ap!==null){
-
-    let diff=ap-total;
-
-    warnings.push(
-      '公式ポイントとの差（参考）：'+
-      diff.toLocaleString()
-    );
-  }
-
-  $('warning').textContent=
-    unique(warnings).join(' / ');
+if(!$('event').value||!$('date').value){
+m.push('イベント情報未認識');
 }
 
-async function preview(r){
-
-  if(busy)return;
-
-  $('previewContent').replaceChildren();
-  $('preview').hidden=false;
-
-  let title=document.createElement('h2');
-
-  title.textContent=r.name||'名前未認識';
-
-  $('previewContent').append(title);
-
-  for(let o of r.obs){
-
-    if(!files[o.page])continue;
-
-    await load(files[o.page]);
-
-    let c=crop(
-      .12,
-      o.top,
-      .78,
-      o.bottom-o.top,
-      2,
-      3
-    );
-
-    let label=document.createElement('p');
-
-    label.textContent=
-      '画像 '+(o.page+1)+
-      ' / '+(o.name||'名前不明')+
-      ' / '+(o.power??'戦力不明')+
-      ' / 得点候補 '+unique(o.scores).join(' / ');
-
-    let im=document.createElement('img');
-
-    im.src=c.toDataURL('image/png');
-
-    $('previewContent').append(label,im);
-  }
+if(official!==null&&p.length!==official){
+m.push(`公式参加者との差 ${official-p.length}人`);
 }
 
-$('closePreview').onclick=()=>{
-  $('preview').hidden=true;
-};
+if(members!==null&&data.length!==members){
+m.push(`公式メンバーとの差 ${members-data.length}人`);
+}
+
+if(layout==='B'&&ap!==null){
+m.push(`公式ポイントとの差（参考） ${(ap-total).toLocaleString()}`);
+}
+
+$('warning').textContent=m.join(' / ');
+}
 
 function render(){
-
-  let body=$('rows');
-
-  body.replaceChildren();
-
-  data.forEach((r,i)=>{
-
-    if($('onlyReview').checked&&!needs(r))return;
-
-    let tr=document.createElement('tr');
-
-    if(needs(r))tr.className='warn';
-
-    let cell=t=>{
-
-      let td=document.createElement('td');
-
-      td.textContent=t;
-
-      tr.append(td);
-
-      return td;
-    };
-
-    let check=document.createElement('input');
-
-    check.type='checkbox';
-    check.checked=selected.has(r.id);
-    check.disabled=busy;
-
-    check.onchange=()=>{
-
-      if(check.checked){
-        selected.add(r.id);
-      }else{
-        selected.delete(r.id);
-      }
-    };
-
-    cell('').append(check);
-
-    cell(i+1);
-
-    for(let k of ['name','power','points']){
-
-      let td=cell('');
-
-      if(k==='name')td.className='name';
-
-      let inp=document.createElement('input');
-
-      inp.value=r[k]??'';
-      inp.disabled=busy;
-
-      if(k!=='name')inp.inputMode='text';
-
-      inp.onchange=()=>{
-
-        r[k]=k==='name'
-          ?inp.value.trim()
-          :k==='power'
-          ?num(inp.value)
-          :point(inp.value);
-
-        if(k==='name')r.names=[r.name];
-
-        if(k==='power')r.powers=[r.power];
-
-        if(k==='points'){
-
-          r.scores=[r.points];
-          r.conflict=false;
-        }
-
-        r.confirmed=false;
-
-        review();
-        render();
-      };
-
-      td.append(inp);
-    }
-
-    cell(
-      unique(r.obs.map(o=>o.page+1))
-        .join(',')
-    );
-
-    let detail=cell([
-      r.confirmed?'確認済み':'',
-      r.conflict
-        ?'得点候補：'+unique(r.scores).join('/')
-        :'',
-      r.possible
-        ?'重複候補：'+r.candidates.join('/')
-        :'',
-      needs(r)?'要確認':''
-    ].filter(Boolean).join(' '));
-
-    detail.className='check';
-
-    let controls=cell('');
-
-    let view=document.createElement('button');
-
-    view.textContent='画像';
-    view.disabled=busy||!r.obs.length;
-
-    view.onclick=()=>preview(r);
-
-    controls.append(view);
-
-    let confirmButton=document.createElement('button');
-
-    confirmButton.textContent='確認済';
-    confirmButton.className='secondary';
-    confirmButton.disabled=busy;
-
-    confirmButton.onclick=()=>{
-
-      if(!r.name||r.points===null){
-
-        alert('名前と得点を入力してください');
-
-        return;
-      }
-
-      r.confirmed=true;
-      r.conflict=false;
-
-      render();
-    };
-
-    controls.append(confirmButton);
-
-    let del=document.createElement('button');
-
-    del.textContent='削除';
-    del.className='danger';
-    del.disabled=busy;
-
-    del.onclick=()=>{
-
-      if(!confirm(r.name+'を削除しますか？')){
-        return;
-      }
-
-      data=data.filter(a=>a.id!==r.id);
-
-      selected.delete(r.id);
-
-      review();
-      render();
-    };
-
-    controls.append(del);
-
-    body.append(tr);
-  });
-
-  let box=$('pending');
-
-  box.replaceChildren();
-
-  pending.forEach(r=>{
-
-    let p=document.createElement('p');
-
-    p.textContent=
-      '画像 '+(r.obs[0].page+1)+
-      ' / 得点 '+(r.points??'不明');
-
-    let view=document.createElement('button');
-
-    view.textContent='画像';
-    view.disabled=busy;
-
-    view.onclick=()=>preview(r);
-
-    let restore=document.createElement('button');
-
-    restore.textContent='集計に追加';
-    restore.disabled=busy;
-
-    restore.onclick=()=>{
-
-      pending=pending.filter(a=>a.id!==r.id);
-
-      data.push(r);
-
-      review();
-      render();
-    };
-
-    p.append(view,restore);
-
-    box.append(p);
-  });
-
-  if(!pending.length){
-
-    box.textContent='保留データなし';
-  }
-
-  summary();
+let body=$('rows');
+body.replaceChildren();
+
+data.forEach((r,i)=>{
+let tr=document.createElement('tr');
+if(needs(r))tr.className='warn';
+
+let cell=t=>{
+let td=document.createElement('td');
+td.textContent=t;
+tr.append(td);
+return td;
+};
+
+cell(i+1);
+
+for(let k of ['name','power','points']){
+let td=cell('');
+let inp=document.createElement('input');
+inp.value=r[k]??'';
+inp.disabled=busy;
+
+inp.onchange=()=>{
+r[k]=k==='name'?inp.value:k==='power'?num(inp.value):point(inp.value);
+r.low=false;
+
+if(k==='points'){
+r.conflict=false;
+r.inferred=false;
 }
 
-$('onlyReview').onchange=render;
-
-$('merge').onclick=()=>{
-
-  if(busy)return;
-
-  let rows=data.filter(r=>selected.has(r.id));
-
-  if(rows.length<2){
-
-    alert('統合する行を2件以上選択してください');
-
-    return;
-  }
-
-  if(!confirm(
-    rows.map(r=>r.name||'名前不明').join(' / ')+
-    ' を同一人物として統合しますか？'
-  ))return;
-
-  let first=rows[0];
-
-  for(let r of rows.slice(1)){
-
-    combine(first,r);
-
-    data=data.filter(a=>a.id!==r.id);
-  }
-
-  selected.clear();
-
-  review();
-  render();
+review();
+render();
 };
 
-$('add').onclick=()=>{
+td.append(inp);
+}
 
-  if(busy)return;
+cell([...new Set(r.obs.map(x=>x.page+1))].join(','));
 
-  data.push({
-    id:++sequence,
-    name:'',
-    power:null,
-    points:null,
-    obs:[],
-    names:[],
-    powers:[],
-    scores:[],
-    possible:false,
-    conflict:false,
-    confirmed:false
-  });
+cell([
+r.inferred?'*':'',
+r.conflict?'得点候補:'+r.scores.join('/'):'',
+r.possible?'重複候補':'',
+r.low?'OCR低信頼':'',
+needs(r)?'要確認':''
+].filter(Boolean).join(' '));
 
-  review();
-  render();
+let b=document.createElement('button');
+b.textContent='×';
+b.disabled=busy;
+
+b.onclick=()=>{
+data.splice(i,1);
+review();
+render();
 };
+
+cell('').append(b);
+body.append(tr);
+});
+
+summary();
+}
 
 $('start').onclick=async()=>{
+if(busy||!files.length)return;
 
-  if(busy||!files.length)return;
+busy=true;
+cancel=false;
+complete=false;
+data=[];
+issues=[];
+merged=0;
+boundary=null;
+layout=null;
 
-  reset();
+for(let k in fields)$(k).value='';
 
-  busy=true;
-  cancel=false;
+$('log').textContent='';
+$('bar').value=0;
+$('start').disabled=$('files').disabled=true;
 
-  $('start').disabled=true;
-  $('files').disabled=true;
+thumbnails();
+showFields();
+render();
 
-  thumbnails();
-  render();
+let w;
 
-  let w;
+try{
+$('status').textContent='OCR準備中';
 
-  try{
+w=await Tesseract.createWorker('jpn+eng');
 
-    $('status').textContent='OCR準備中';
+for(let i=0;i<files.length&&!cancel;i++){
+$('status').textContent=`解析中 ${i+1}/${files.length}枚`;
 
-    w=await Tesseract.createWorker(
-      'jpn+eng'
-    );
+await load(files[i]);
 
-    for(let i=0;i<files.length&&!cancel;i++){
+if(i===0)await header(w);
 
-      await load(files[i]);
+await parse(w,i);
 
-      $('status').textContent=
-        '画像 '+(i+1)+'/'+files.length;
+$('bar').value=(i+1)/files.length;
+render();
+}
 
-      let missingHeader=
-        !$('event').value||
-        !$('date').value||
-        (
-          layout&&
-          layouts[layout].some(
-            ([k])=>!$(k).value
-          )
-        );
+if(!cancel){
+complete=true;
+review();
+$('status').textContent='解析完了。結果を確認してください';
+}else{
+$('status').textContent='停止しました';
+}
 
-      if(i===0||(i<3&&missingHeader)){
+}catch(e){
+$('status').textContent='エラー: '+e.message;
 
-        let ok=await header(w,i);
-
-        if(!ok)continue;
-      }
-
-      await parsePage(w,i);
-
-      $('bar').value=(i+1)/files.length;
-
-      review();
-      render();
-    }
-
-    if(!cancel){
-
-      complete=true;
-
-      $('status').textContent=
-        '解析完了。要確認の行を確認してください';
-
-    }else{
-
-      $('status').textContent='停止しました';
-    }
-
-  }catch(e){
-
-    $('status').textContent=
-      'エラー：'+e.message;
-
-    log(e.stack||e.message);
-
-  }finally{
-
-    try{
-
-      if(w)await w.terminate();
-
-    }finally{
-
-      busy=false;
-
-      $('start').disabled=false;
-      $('files').disabled=false;
-
-      thumbnails();
-
-      review();
-      render();
-    }
-  }
+}finally{
+try{
+if(w)await w.terminate();
+}finally{
+busy=false;
+$('start').disabled=$('files').disabled=false;
+thumbnails();
+render();
+}
+}
 };
 
 $('stop').onclick=()=>cancel=true;
 
+$('add').onclick=()=>{
+if(busy)return;
+data.push({
+name:'',
+power:null,
+points:null,
+obs:[],
+scores:[]
+});
+render();
+};
+
 function matrix(){
-
-  return [
-    [
-      'Event',
-      'Date',
-      'Participants',
-      'AllianceMembers',
-      'AllianceRank',
-      'AlliancePoints',
-      'Player',
-      'Power',
-      'Points',
-      'Participation',
-      'Review',
-      'SourceImages'
-    ],
-
-    ...data.map(r=>[
-
-      ...Object.keys(fields).map(
-        k=>$(k).value
-      ),
-
-      r.name,
-
-      r.power??'',
-
-      r.points??'',
-
-      r.points===null||
-      (r.conflict&&!r.confirmed)
-        ?'Unknown'
-        :r.points==='--'
-        ?'Absent'
-        :'Participated',
-
-      needs(r)?'YES':'',
-
-      unique(
-        r.obs.map(o=>o.page+1)
-      ).join(',')
-    ])
-  ];
+return [
+[
+'Event',
+'Date',
+'Participants',
+'AllianceMembers',
+'AllianceRank',
+'AlliancePoints',
+'Player',
+'Power',
+'Points',
+'Participation',
+'Review',
+'AutoFilled'
+],
+...data.map(r=>[
+...Object.keys(fields).map(k=>$(k).value),
+r.name,
+r.power??'',
+r.points??'',
+r.conflict||r.points===null?'Unknown':r.points==='--'?'Absent':'Participated',
+needs(r)?'YES':'',
+r.inferred?'YES':''
+])
+];
 }
 
 function exportOK(){
-
-  if(busy||!complete||!data.length){
-
-    alert('解析を完了してください');
-
-    return false;
-  }
-
-  return confirm(
-    '公式人数・得点・保留データを確認しましたか？'
-  );
-}
-
-function safeCell(x){
-
-  let s=String(x??'');
-
-  if(/^[=+@\t\r]/.test(s))return "'"+s;
-
-  if(s.startsWith('-')&&s!=='--'){
-    return "'"+s;
-  }
-
-  return s;
+return !busy&&complete&&data.length&&(
+!issues.length&&!data.some(needs)||
+confirm('要確認の情報があります。確認用として出力しますか？')
+);
 }
 
 $('csv').onclick=()=>{
+if(!exportOK())return;
 
-  if(!exportOK())return;
+let s=matrix().map(r=>
+r.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')
+).join('\r\n');
 
-  let s=matrix().map(r=>
+let a=document.createElement('a');
 
-    r.map(x=>
-      '"'+safeCell(x).replaceAll('"','""')+'"'
-    ).join(',')
+a.href=URL.createObjectURL(
+new Blob(['\ufeff',s],{type:'text/csv'})
+);
 
-  ).join('\r\n');
+a.download='aoz-event.csv';
+a.click();
 
-  let a=document.createElement('a');
-
-  a.href=URL.createObjectURL(
-    new Blob(
-      ['\ufeff',s],
-      {type:'text/csv'}
-    )
-  );
-
-  a.download='aoz-event-v12.csv';
-
-  a.click();
-
-  setTimeout(
-    ()=>URL.revokeObjectURL(a.href),
-    30000
-  );
+setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 };
 
 $('copy').onclick=async()=>{
+if(!exportOK())return;
 
-  if(!exportOK())return;
-
-  try{
-
-    await navigator.clipboard.writeText(
-
-      matrix().map(r=>
-        r.map(safeCell).join('\t')
-      ).join('\n')
-
-    );
-
-    $('status').textContent='コピーしました';
-
-  }catch(e){
-
-    alert('コピーできませんでした');
-  }
+try{
+await navigator.clipboard.writeText(
+matrix().map(r=>r.join('\t')).join('\n')
+);
+$('status').textContent='コピーしました';
+}catch(e){
+alert('コピーできませんでした');
+}
 };
 
 render();
-
 </script>
 </body>
 </html>
