@@ -20,7 +20,7 @@
   const awards=[['Monthly MVP',x=>x.p],['Rising Star',x=>x.pp+x.pa>=3&&x.p+x.a>=3&&x.improvement>0?x.improvement:null],['Iron Will',x=>x.best>=3?x.best:null],['Perfect Attendance',x=>x.p>=3&&x.a===0?x.p:null],['Comeback Hero',x=>x.awards.includes('Comeback Hero')?1:null]];
   for(const [label,score] of awards){const eligible=a.people.filter(x=>score(x)!==null&&score(x)>0);if(!eligible.length)continue;const best=Math.max(...eligible.map(score));root.append(node('p',label+' — '+eligible.filter(x=>score(x)===best).map(x=>x.name).join(' / ')))}
   root.append(node('h3','Member achievements'));
-  for(const x of a.people.sort((a,b)=>b.xp-a.xp)){const d=node('details','');d.append(node('summary',x.name+' · Lv.'+x.level+' · '+x.xp+' XP'));d.append(node('p','参加率 '+x.rate.toFixed(1)+'% / 連続参加 '+x.streak+' / '+x.awards.join(' · ')));const b=node('progress','');b.max=1000;b.value=x.xp%1000;d.append(b);root.append(d)}
+  for(const x of a.ranking){const d=node('details','');d.append(node('summary','#'+x.rank+' '+x.name+' · Lv.'+x.level+' · '+x.xp+' XP'));d.append(node('p','月間参加率 '+(x.rate===null?'—':x.rate.toFixed(1)+'%')+' / 累計参加 '+x.totalParticipations+' / 連続参加 '+x.streak+' / 次のレベルまで '+x.nextLevelXP+' XP / '+x.awards.join(' · ')));const b=node('progress','');b.max=1000;b.value=x.xp%1000;d.append(b);root.append(d)}
  }
  const run=()=>refresh().catch(e=>{$('motResults').textContent=e.message});
  $('motMonth').value=new Date().toISOString().slice(0,7);
