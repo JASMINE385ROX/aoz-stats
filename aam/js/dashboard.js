@@ -1,13 +1,22 @@
 'use strict';
 (()=>{
- const $=id=>document.getElementById(id);
- const month=$('dashMonth');month.value=new Date().toISOString().slice(0,7);
- const rate=(p,a)=>p+a?((100*p/(p+a)).toFixed(1)+'%'):'—';
- function table(root,headers,rows){root.replaceChildren();const t=document.createElement('table');for(const [i,row] of [headers,...rows].entries()){const tr=document.createElement('tr');for(const v of row){const c=document.createElement(i?'td':'th');c.textContent=v;tr.append(c)}t.append(tr)}root.append(t)}
- async function refresh(){const nation=$('historyNation').value.trim(),alliance=$('historyAlliance').value.trim().toUpperCase();const events=(await AAMDB.all('events')).filter(e=>e.nation===nation&&e.alliance.toUpperCase()===alliance&&e.date.slice(0,7)===month.value);const confirmed=events.filter(e=>!e.draft),names=await AAMMembers.names(),byEvent=new Map(),byPlayer=new Map();let p=0,a=0,u=0;
- for(const e of confirmed){const x=byEvent.get(e.event)||{n:0,p:0,a:0,u:0};x.n++;for(const r of e.players){const k=r.participation==='Participated'?'p':r.participation==='Absent'?'a':'u';x[k]++;if(k==='p')p++;else if(k==='a')a++;else u++;if(r.playerId){const y=byPlayer.get(r.playerId)||{name:names.get(r.playerId)||r.name,p:0,a:0,u:0};y[k]++;byPlayer.set(r.playerId,y)}}byEvent.set(e.event,x)}
- $('dashSummary').textContent='確定 '+confirmed.length+'件 / 要確認 '+(events.length-confirmed.length)+'件 / 参加率 '+rate(p,a)+' / 参加 '+p+' / 不参加 '+a+' / 不明 '+u;
- table($('dashEvents'),['イベント','回数','参加','不参加','不明','参加率'],[...byEvent].map(([name,x])=>[name,x.n,x.p,x.a,x.u,rate(x.p,x.a)]));
- table($('dashPlayers'),['メンバー','参加','不参加','不明','参加率'],[...byPlayer.values()].sort((x,y)=>y.p-x.p||x.name.localeCompare(y.name)).map(x=>[x.name,x.p,x.a,x.u,rate(x.p,x.a)]));$('dashStatus').textContent='確定イベントのみ集計。未確認・未記録は不参加として扱いません。'}
- const run=()=>refresh().catch(e=>$('dashStatus').textContent=e.message);$('dashRefresh').onclick=run;month.onchange=run;window.addEventListener('aam-history-changed',run);window.addEventListener('aam-member-changed',run);run();
+ const $=id=>document.getElementById(id),month=$('dashMonth');month.value=new Date().toISOString().slice(0,7);
+ const pct=(p,a)=>p+a?100*p/(p+a):null,rate=(p,a)=>pct(p,a)===null?'—':pct(p,a).toFixed(1)+'%';
+ const counts=()=>({p:0,a:0,u:0}),kind=r=>r.participation==='Participated'?'p':r.participation==='Absent'?'a':'u';
+ const tally=events=>{const c=counts();for(const e of events)for(const r of e.players)c[kind(r)]++;return c};
+ function table(root,headers,rows){root.replaceChildren();const t=document.createElement('table');for(const [i,row] of [headers,...rows].entries()){const tr=document.createElement('tr');for(const v of row){const c=document.createElement(i?'td':'th');if(v instanceof Node)c.append(v);else c.textContent=v;tr.append(c)}t.append(tr)}root.append(t)}
+ function bar(c){const root=document.createElement('span'),b=document.createElement('progress');b.max=100;b.value=pct(c.p,c.a)||0;b.setAttribute('aria-label','参加率 '+rate(c.p,c.a));root.append(b,document.createTextNode(' '+rate(c.p,c.a)));return root}
+ function prior(m,n=1){const d=new Date(m+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-n);return d.toISOString().slice(0,7)}
+ let report=[],generation=0;
+ async function refresh(){const gen=++generation,nation=$('historyNation').value.trim(),alliance=$('historyAlliance').value.trim().toUpperCase(),m=month.value;if(!m)return;const all=(await AAMDB.all('events')).filter(e=>e.nation===nation&&e.alliance.toUpperCase()===alliance),valid=all.filter(e=>!e.draft),events=all.filter(e=>e.date.slice(0,7)===m),confirmed=events.filter(e=>!e.draft),names=await AAMMembers.names(),byEvent=new Map(),byPlayer=new Map();if(gen!==generation)return;
+ const total=tally(confirmed),prev=tally(valid.filter(e=>e.date.slice(0,7)===prior(m))),nowRate=pct(total.p,total.a),prevRate=pct(prev.p,prev.a);
+ for(const e of confirmed.sort((a,b)=>a.date.localeCompare(b.date))){const x=byEvent.get(e.event)||{n:0,...counts()};x.n++;for(const r of e.players){const k=kind(r);x[k]++;if(r.playerId){const y=byPlayer.get(r.playerId)||{id:r.playerId,name:names.get(r.playerId)||r.name,...counts(),streak:0,history:[]};y[k]++;y.streak=k==='a'?y.streak+1:0;y.history.push([e.date,e.event,r.participation,r.power??'',r.points??'']);byPlayer.set(r.playerId,y)}}byEvent.set(e.event,x)}
+ $('dashSummary').textContent='確定 '+confirmed.length+'件 / 要確認 '+(events.length-confirmed.length)+'件 / 参加率 '+rate(total.p,total.a)+' / 前月比 '+(nowRate===null||prevRate===null?'—':(nowRate-prevRate).toFixed(1)+'pt')+' / 参加 '+total.p+' / 不参加 '+total.a+' / 不明 '+total.u;
+ table($('dashTrend'),['月','参加率'],Array.from({length:6},(_,i)=>{const k=prior(m,5-i);return [k,bar(tally(valid.filter(e=>e.date.slice(0,7)===k)))]}));
+ table($('dashEvents'),['イベント','回数','参加','不参加','不明','参加率'],[...byEvent].map(([name,x])=>[name,x.n,x.p,x.a,x.u,bar(x)]));
+ const search=$('dashSearch').value.toLowerCase(),limit=Math.min(100,Math.max(0,Number($('dashRate').value||100))),streak=Math.max(0,Number($('dashStreak').value)||0),people=[...byPlayer.values()].sort((x,y)=>y.p-x.p||x.name.localeCompare(y.name)).filter(x=>x.name.toLowerCase().includes(search)&&(pct(x.p,x.a)===null?limit===100:pct(x.p,x.a)<=limit)&&x.streak>=streak);
+ $('dashDetail').replaceChildren();table($('dashPlayers'),['メンバー','参加','不参加','不明','参加率','連続不参加'],people.map(x=>{const b=document.createElement('button');b.textContent=x.name;b.onclick=()=>table($('dashDetail'),['日付','イベント','参加状況','戦力','得点'],x.history);return [b,x.p,x.a,x.u,rate(x.p,x.a),x.streak]}));
+ report=[['Nation',nation,'Alliance',alliance,'Month',m],['Confirmed',confirmed.length,'Draft',events.length-confirmed.length,'Rate',rate(total.p,total.a)],['Member','Participated','Absent','Unknown','Rate','Consecutive absent'],...people.map(x=>[x.name,x.p,x.a,x.u,rate(x.p,x.a),x.streak])];$('dashStatus').textContent='確定イベントのみ。連続不参加は対象月の記録上の連続回数。不明で中断します。CSVは表示中のメンバーのみ。'}
+ const run=()=>refresh().catch(e=>$('dashStatus').textContent=e.message);$('dashRefresh').onclick=run;for(const id of ['dashMonth','dashSearch','dashRate','dashStreak','historyNation','historyAlliance'])$(id).addEventListener('input',run);window.addEventListener('aam-history-changed',run);window.addEventListener('aam-member-changed',run);
+ $('dashReport').onclick=()=>{const cell=v=>{let s=String(v);if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};downloadFile('\uFEFF'+report.map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv','aam-management-report.csv')};run();
 })();
