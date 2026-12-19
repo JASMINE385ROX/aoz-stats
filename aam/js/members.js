@@ -1,7 +1,7 @@
 'use strict';
 const AAMMembers=(()=>{
  const el=id=>document.getElementById(id);
- async function names(){return new Map((await AAMDB.all('players')).map(p=>[p.id,p.displayName||'']))}
+ async function names(){return new Map((await AAMDB.all('players')).map(p=>[p.id,p.displayName||p.canonicalName||'']))}
  async function refresh(){
   const records=await AAMDB.all('players'),map=new Map(records.map(p=>[p.id,p]));
   for(const p of dictionary){if(!map.has(p.id))map.set(p.id,{id:p.id,names:[p.name||p.canonicalName||''],displayName:''})}
@@ -9,17 +9,19 @@ const AAMMembers=(()=>{
   for(const p of [...map.values()].sort((a,b)=>(a.names.at(-1)||'').localeCompare(b.names.at(-1)||''))){
    const registered=p.names.filter(Boolean).join(' / ')||p.id;if(![registered,p.displayName||''].join(' ').toLowerCase().includes(filter))continue;
    const line=document.createElement('div');line.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0';
-   const label=document.createElement('span');label.textContent=registered;
+   const label=document.createElement('span');label.textContent=registered;const canonical=document.createElement('input');canonical.value=p.canonicalName||p.names.at(-1)||'';canonical.placeholder='管理上の現在名';canonical.setAttribute('aria-label',registered+' 現在名');
    const input=document.createElement('input');input.value=p.displayName||'';input.placeholder='未設定：ゲーム内名称';input.maxLength=80;input.setAttribute('aria-label',registered+' 公開表示名');
    const b=document.createElement('button');b.textContent='保存';b.onclick=async()=>{try{await AAMDB.setDisplayName(p.id,input.value.trim());el('memberMasterStatus').textContent='✓ 公開表示名を保存しました';window.dispatchEvent(new Event('aam-member-changed'))}catch(e){el('memberMasterStatus').textContent=e.message}};
    const state=document.createElement('select');state.setAttribute('aria-label',registered+' 在籍状態');for(const [v,t] of [['active','在籍'],['inactive','休止'],['left','脱退'],['transferred','移籍']]){const o=document.createElement('option');o.value=v;o.textContent=t;state.append(o)}state.value=p.status||'active';
    const privacy=document.createElement('input');privacy.type='checkbox';privacy.checked=p.publicAllowed!==false;const pl=document.createElement('label');pl.append(privacy,'公開候補に含める');
-   b.onclick=async()=>{try{await AAMDB.updateMember(p.id,{displayName:input.value.trim(),status:state.value,publicAllowed:privacy.checked});el('memberMasterStatus').textContent='✓ メンバー設定を保存しました';window.dispatchEvent(new Event('aam-member-changed'))}catch(e){el('memberMasterStatus').textContent=e.message}};
-   line.append(label,input,state,pl,b);root.append(line);
+   b.onclick=async()=>{try{await AAMDB.updateMember(p.id,{displayName:input.value.trim(),canonicalName:canonical.value.trim(),status:state.value,publicAllowed:privacy.checked});el('memberMasterStatus').textContent='✓ 公開表示名を保存しました（メンバー設定含む）';window.dispatchEvent(new Event('aam-member-changed'))}catch(e){el('memberMasterStatus').textContent=e.message}};
+   line.append(label,canonical,input,state,pl,b);line.memberFields=()=>({id:p.id,canonicalName:canonical.value.trim(),displayName:input.value.trim(),status:state.value,publicAllowed:privacy.checked});root.append(line);
   }
   if(!root.children.length)root.textContent='登録済みプレイヤーがありません。名前辞書に登録するかイベントを保存してください。';
  }
  const run=()=>refresh().catch(e=>el('memberMasterStatus').textContent=e.message);
+ el('memberMasterAdd').onclick=async()=>{const name=el('memberNewName').value.trim();if(!name)return;const id=crypto.randomUUID();await AAMDB.updateMember(id,{names:[name],canonicalName:name,status:'active',publicAllowed:true});el('memberNewName').value='';run()};
+ el('memberMasterBulk').onclick=async()=>{try{await AAMDB.updateMembers([...el('memberMasterList').children].filter(x=>x.memberFields).map(x=>x.memberFields()));el('memberMasterStatus').textContent='✓ 一括保存しました'}catch(e){el('memberMasterStatus').textContent=e.message}};
  el('memberMasterRefresh').onclick=run;el('memberMasterFilter').oninput=run;window.addEventListener('aam-history-changed',run);run();
  return {names,allowed:async()=>new Set((await AAMDB.all('players')).filter(p=>p.publicAllowed===false).map(p=>p.id))};
 })();
