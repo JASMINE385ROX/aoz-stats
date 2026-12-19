@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 const canvas=document.createElement('canvas');
 const ctx=canvas.getContext('2d',{willReadFrequently:true});
 
-const VERSION='2.6';
+const VERSION='2.7';
 
 const fields={
  event:'イベント',
@@ -44,10 +44,11 @@ const layouts={
  ]
 };
 
-const DICT_KEY='aoz_player_dictionary_v26';
-const MIGRATION_KEY='aoz_player_dictionary_v26_migrated';
+const DICT_KEY='aoz_player_dictionary_v27';
+const MIGRATION_KEY='aoz_player_dictionary_v27_migrated';
 
 const OLD_DICT_KEYS=[
+ 'aoz_player_dictionary_v26',
  'aoz_player_dictionary_v25',
  'aoz_player_dictionary_v24'
 ];
@@ -421,7 +422,7 @@ function loadDictionary(){
 
   localStorage.setItem(MIGRATION_KEY,'1');
 
-  log('V2.6辞書初回移行：'+dictionary.length+'人');
+  log('V2.7辞書初回移行：'+dictionary.length+'人');
 
  }catch(e){
   log('辞書読み込み失敗：'+e.message);
@@ -721,7 +722,7 @@ $('exportDictionary').onclick=()=>{
  downloadFile(
   JSON.stringify(dictionary,null,2),
   'application/json',
-  'aoz-player-dictionary-v26.json'
+  'aoz-player-dictionary-v27.json'
  );
 };
 
@@ -2669,7 +2670,13 @@ function chooseNameV26(candidates,original){
   !conflict&&
   (!second||second.confidence<80||margin>=10);
 
+ let ordinaryReliable=
+  /^[A-Za-z0-9 _-]{3,40}$/.test(best.text)&&
+  best.confidence>=90&&best.secondConfidence>=85&&
+  best.strongPages.size>=2&&!conflict&&
+  (!second||second.confidence<80||margin>=15);
  let reliable=
+  ordinaryReliable||
   singleReliable||
   repeatedReliable||
   multiPageReliable;
@@ -2679,7 +2686,7 @@ function chooseNameV26(candidates,original){
   自動的に確認済み扱いにしない。
  */
  if(
-  complexName(best.text)&&
+  complexName(best.text)&&!ordinaryReliable&&
   best.strongPages.size<2&&
   best.families.size<2
  ){
@@ -3927,6 +3934,7 @@ function render(){
   )return;
 
   let tr=document.createElement('tr');
+  tr.dataset.rowId=r.id;
 
   if(needs(r))tr.className='warn';
 
@@ -3956,6 +3964,8 @@ function render(){
    let inp=document.createElement('input');
 
    inp.value=r[k]??'';
+   inp.setAttribute('aria-label',k);
+   td.dataset.label={name:'名前',power:'戦力',points:'得点'}[k];
    inp.disabled=busy;
 
    if(k==='name'){
@@ -3993,7 +4003,7 @@ function render(){
     refreshLow(r);
 
     review();
-    render();
+    summary();
    };
 
    td.append(inp);
@@ -4024,7 +4034,9 @@ function render(){
     ?'重複候補：'+r.candidates.join('/')
     :'',
    r.orderConflict?'得点順要確認':'',
-   r.low?'OCR低信頼':'',
+   !r.confirmed&&r.nameConfidence<75?'名前OCR低信頼':'',
+   !r.confirmed&&r.powerConfidence<75?'戦力OCR低信頼':'',
+   !r.confirmed&&!r.auto&&r.points!=='--'&&r.scoreConfidence<75?'得点OCR低信頼':'',
    needs(r)?'要確認':''
   ].filter(Boolean).join(' '));
 
@@ -4062,6 +4074,8 @@ function render(){
    r.nameReview=false;
 
    render();
+   const next=[...$('rows').children].find(el=>el.classList.contains('warn')&&Number(el.dataset.rowId)>r.id)||$('rows').querySelector('.warn');
+   next?.scrollIntoView({block:'nearest'});
   };
 
   controls.append(ok);
@@ -4638,7 +4652,7 @@ $('csv').onclick=()=>{
  downloadFile(
   '\ufeff'+s,
   'text/csv;charset=utf-8',
-  'aoz-event-v26.csv'
+  'aoz-event-v27.csv'
  );
 };
 
