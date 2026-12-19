@@ -1,73 +1,244 @@
+
 <!doctype html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AOZ Image Analyzer V2.5</title>
+<title>AOZ Image Analyzer V2.6</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <style>
-body{background:#101827;color:#eef4ff;font:16px system-ui;margin:16px}
-section{background:#1d293b;padding:16px;border-radius:12px;margin:12px 0}
-button{background:#2563eb;color:white;border:0;border-radius:8px;padding:12px;margin:4px}
-button:disabled{opacity:.5}
-input,select,textarea{background:#111827;color:white;border:1px solid #64748b;padding:8px;box-sizing:border-box;max-width:100%}
+:root{
+ color-scheme:dark;
+ --bg:#101827;
+ --panel:#1d293b;
+ --field:#111827;
+ --line:#475569;
+ --blue:#2563eb;
+ --text:#eef4ff;
+ --muted:#a5b4c8;
+ --warn:#fbbf24;
+}
+*{box-sizing:border-box}
+body{
+ background:var(--bg);
+ color:var(--text);
+ font:14px system-ui,-apple-system,sans-serif;
+ margin:10px;
+}
+h1{font-size:23px;margin:12px 0}
+h2{font-size:17px;margin:0 0 10px}
+p{margin:8px 0}
+section{
+ background:var(--panel);
+ padding:12px;
+ border-radius:10px;
+ margin:9px 0;
+}
+button{
+ background:var(--blue);
+ color:white;
+ border:0;
+ border-radius:6px;
+ padding:7px 10px;
+ margin:2px;
+ font-size:13px;
+ white-space:nowrap;
+ cursor:pointer;
+}
+button:disabled{opacity:.45}
+input,select,textarea{
+ background:var(--field);
+ color:white;
+ border:1px solid #64748b;
+ border-radius:5px;
+ padding:6px;
+ max-width:100%;
+ font-size:16px;
+}
+input[type=checkbox]{
+ accent-color:var(--blue);
+ width:17px;
+ height:17px;
+ vertical-align:middle;
+}
 td input{width:100%;min-width:90px}
-td:nth-child(3){min-width:190px}
-table{border-collapse:collapse;width:100%}
-td,th{padding:5px;border-bottom:1px solid #475569}
-progress{width:100%}
-.warn{color:#fbbf24}
+td:nth-child(3){min-width:175px}
+td:nth-child(4){min-width:125px}
+td:nth-child(5){min-width:125px}
+td:nth-child(7){min-width:145px;font-size:11px}
+td:nth-child(8){min-width:205px}
+table{
+ border-collapse:collapse;
+ width:100%;
+ font-size:13px;
+}
+td,th{
+ padding:4px;
+ border-bottom:1px solid var(--line);
+ vertical-align:middle;
+}
+th{
+ background:#26364b;
+ position:sticky;
+ top:0;
+ text-align:left;
+}
+td button{font-size:11px;padding:6px}
+progress{width:100%;height:12px}
+.warn{color:var(--warn)}
 .good{color:#4ade80}
-tr.warn input{border-color:#fbbf24}
-small{color:#a5b4c8}
-pre{white-space:pre-wrap;max-height:300px;overflow:auto}
-.thumb{display:inline-flex;flex-direction:column;width:100px;margin:5px;vertical-align:top}
-.thumb img{width:100%;height:130px;object-fit:contain}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
-.stat{background:#111827;padding:12px;border-radius:8px}
-.stat strong{display:block;font-size:21px;margin-top:5px}
-#preview{position:fixed;inset:0;background:#000e;z-index:100;padding:20px;overflow:auto}
+tr.warn input{border-color:var(--warn)}
+small{color:var(--muted);font-size:11px}
+pre{
+ white-space:pre-wrap;
+ max-height:350px;
+ overflow:auto;
+ font-size:11px;
+}
+summary{cursor:pointer;padding:6px 0}
+.thumb{
+ display:inline-flex;
+ flex-direction:column;
+ width:83px;
+ margin:3px;
+ vertical-align:top;
+}
+.thumb img{
+ width:100%;
+ height:100px;
+ object-fit:contain;
+}
+.thumb span{font-size:11px;text-align:center}
+.thumb button{padding:4px}
+.thumbControls{display:flex;justify-content:center}
+#thumbs{
+ overflow-x:auto;
+ white-space:nowrap;
+}
+.stats{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(105px,1fr));
+ gap:5px;
+}
+.stat{
+ background:var(--field);
+ padding:8px;
+ border-radius:6px;
+ min-width:0;
+}
+.stat strong{
+ display:block;
+ font-size:18px;
+ margin-top:3px;
+ overflow-wrap:anywhere;
+ font-variant-numeric:tabular-nums;
+}
+.stat small{font-size:10px}
+#diagnosticStats .stat strong{font-size:15px}
+#preview{
+ position:fixed;
+ inset:0;
+ background:#000f;
+ z-index:100;
+ padding:14px;
+ overflow:auto;
+}
 #preview[hidden]{display:none}
-#preview img{width:100%;max-width:900px;display:block;margin:10px auto}
+#preview img{
+ width:100%;
+ max-width:900px;
+ display:block;
+ margin:8px auto;
+}
+#preview .nameImage{
+ max-width:550px;
+ border:1px solid #64748b;
+}
+#closePreview{
+ position:sticky;
+ top:0;
+ z-index:101;
+}
 textarea{width:100%;min-height:100px}
+.toolbar{
+ display:flex;
+ align-items:center;
+ flex-wrap:wrap;
+ gap:3px;
+}
+.options{
+ display:flex;
+ flex-wrap:wrap;
+ gap:8px 16px;
+ margin:10px 0;
+}
+.options label{font-size:12px}
+#meta{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+ gap:6px;
+}
+#meta p{margin:0;font-size:12px}
+#meta input,#meta select{
+ display:block;
+ width:100%;
+ margin-top:3px;
+}
+.tableWrap{overflow:auto;max-height:65vh}
+.dictionaryEntry{
+ padding:7px 0;
+ border-bottom:1px solid var(--line);
+}
+.dictionaryEntry small{display:block}
+#warning{font-size:12px}
+@media(max-width:600px){
+ body{margin:6px}
+ section{padding:9px}
+ .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .stat strong{font-size:15px}
+}
 </style>
 </head>
 <body>
 
-<h1>AOZ Image Analyzer V2.5</h1>
+<h1>AOZ Image Analyzer V2.6</h1>
 
 <section>
 <h2>1. スクリーンショット</h2>
 <input id="files" type="file" accept="image/*" multiple>
+
 <p><small>
 同じイベントの画像を得点順に並べてください。
 隣の画像と1〜3人重複させてください。
 メンバー数・画像枚数に固定値はありません。
 </small></p>
+
 <div id="thumbs"></div>
 
-<p><label>
+<div class="options">
+<label>
 <input id="autoAbsent" type="checkbox" checked>
-最初の「--」以降をすべて不参加とする
-</label></p>
+最初の「--」以降を不参加とする
+</label>
 
-<p><label>
+<label>
 <input id="enhanceNames" type="checkbox" checked>
 名前の高精度・多言語解析
-</label></p>
+</label>
 
-<p><label>
+<label>
 <input id="useDictionary" type="checkbox" checked>
-登録済みプレイヤー名を照合する
-</label></p>
+登録済み名前・名前画像照合
+</label>
 
-<p><label>
+<label>
 <input id="useAvatar" type="checkbox" checked>
-プロフィール画像を照合候補の判定に利用する
-</label></p>
+プロフィール画像照合
+</label>
+</div>
 
 <p>
-名前の追加認識言語：
+追加認識言語：
 <select id="nameLanguages">
 <option value="eng+jpn+rus">英語・日本語・ロシア語</option>
 <option value="eng+jpn+chi_sim+chi_tra+kor+rus">東アジア・ロシア語</option>
@@ -79,37 +250,38 @@ textarea{width:100%;min-height:100px}
 </p>
 
 <small>
-名前は元画像の解像度を利用して再解析します。
-多言語モードは初回の読み込みに時間がかかります。
-特殊記号は認識できた原文を保持します。
+高信頼度の単純な名前と確証のある辞書照合は追加OCRを省略します。
+多言語エンジンは必要になった時点で起動します。
+正式名称のUnicode原文を保持します。
 </small>
 
-<p>
+<div class="toolbar">
 <button id="start">解析開始</button>
-<button id="stop">停止</button>
-</p>
+<button id="stop" disabled>停止</button>
+</div>
 
 <progress id="bar" max="1" value="0"></progress>
 <p id="status">画像を選択してください</p>
-<p id="timer"></p>
+<small id="timer"></small>
 </section>
 
 <section>
 <h2>2. プレイヤー辞書</h2>
 <p id="dictionaryStatus"></p>
+
 <small>
-確認した正式名称・戦力履歴・プロフィール画像の特徴を保存します。
-似ている名前や画像だけで別人を自動統合しません。
-V2.4の辞書を引き継ぎます。
+正式名称・プレイヤーID・OCR別名・戦力履歴・プロフィール画像・名前画像特徴を保存します。
+名前画像はユーザーが正式名称を確認して登録した場合のみ保存します。
+V2.5・V2.4辞書の初回移行に対応しています。
 </small>
 
-<p>
+<div class="toolbar">
 <button id="saveConfirmed">確認済みの名前を登録</button>
 <button id="exportDictionary">辞書バックアップ</button>
 <button id="importDictionary">辞書読み込み</button>
 <button id="clearDictionary">辞書削除</button>
 <input id="dictionaryFile" type="file" accept=".json,application/json" hidden>
-</p>
+</div>
 
 <details>
 <summary>登録済みプレイヤーの管理</summary>
@@ -127,18 +299,33 @@ V2.4の辞書を引き継ぎます。
 <div id="stats" class="stats"></div>
 <p id="warning" class="warn"></p>
 
+<details>
+<summary>詳細集計・名前認識診断</summary>
+<div id="diagnosticStats" class="stats"></div>
+</details>
+
 <small>
 --：不参加 / 0：参加・得点なし /
 空欄：未認識 / AUTO：自動入力 /
-DICT：辞書補正
+DICT：辞書補正 / NAME IMG：名前画像一致
 </small>
 
-<p><label>
+<div class="toolbar">
+<label>
 <input type="checkbox" id="onlyReview">
-要確認のみ表示
-</label></p>
+要確認のみ
+</label>
+<label>
+<input type="checkbox" id="onlyNameReview">
+名前要確認のみ
+</label>
+<button id="merge">選択行を統合</button>
+<button id="add">行を追加</button>
+<button id="csv">CSV保存</button>
+<button id="copy">表をコピー</button>
+</div>
 
-<div style="overflow:auto">
+<div class="tableWrap">
 <table>
 <thead>
 <tr>
@@ -155,16 +342,11 @@ DICT：辞書補正
 <tbody id="rows"></tbody>
 </table>
 </div>
-
-<button id="merge">選択した行を統合</button>
-<button id="add">行を追加</button>
-<button id="csv">CSV保存</button>
-<button id="copy">表をコピー</button>
 </section>
 
 <section>
 <details>
-<summary>OCR原文・診断</summary>
+<summary>OCR原文・詳細診断ログ</summary>
 <pre id="log"></pre>
 </details>
 </section>
@@ -180,6 +362,8 @@ DICT：辞書補正
 const $=id=>document.getElementById(id);
 const canvas=document.createElement('canvas');
 const ctx=canvas.getContext('2d',{willReadFrequently:true});
+
+const VERSION='2.6';
 
 const fields={
  event:'イベント',
@@ -218,6 +402,26 @@ const layouts={
  ]
 };
 
+const DICT_KEY='aoz_player_dictionary_v26';
+const MIGRATION_KEY='aoz_player_dictionary_v26_migrated';
+
+const OLD_DICT_KEYS=[
+ 'aoz_player_dictionary_v25',
+ 'aoz_player_dictionary_v24'
+];
+
+const NAME_IMAGE_LIMIT=12;
+
+const NAME_IMAGE_CONFIG={
+ width:160,
+ height:24,
+ strongDistance:.19,
+ veryStrongDistance:.12,
+ candidateDistance:.32,
+ conflictMargin:.065,
+ duplicateDistance:.035
+};
+
 let files=[],data=[],issues=[];
 let selected=new Set();
 
@@ -236,8 +440,19 @@ let nameChanges=0;
 let avatarMatches=0;
 let namePassComplete=false;
 
-const DICT_KEY='aoz_player_dictionary_v25';
-const OLD_DICT_KEY='aoz_player_dictionary_v24';
+let nameOCRSkipped=0;
+let nameOCRSkippedRows=0;
+let dictionaryOCRSkipped=0;
+let simpleOCRSkipped=0;
+let additionalNameOCR=0;
+let nameImageMatches=0;
+let dictionaryConflicts=0;
+let highConfidenceConflicts=0;
+let multilingualStarts=0;
+let multilingualFailed=false;
+let initialNameReview=0;
+let regressionProtected=false;
+let previewToken=0;
 
 function log(s){
  $('log').textContent+=s+'\n';
@@ -255,6 +470,11 @@ function rawName(s){
   .trim();
 }
 
+/*
+ 基本集計・重複判定専用。
+ V2.5の正規化を変更しない。
+ 正式名称の保存には使用しない。
+*/
 function norm(s){
  return String(s??'')
   .normalize('NFKC')
@@ -262,17 +482,18 @@ function norm(s){
   .replace(/[^\p{L}\p{N}]/gu,'');
 }
 
+/*
+ 辞書照合用。
+ NFKCによる特殊文字の同一化を行わない。
+*/
 function nameKey(s){
- return rawName(s)
-  .normalize('NFC')
-  .toLowerCase();
+ return rawName(s).normalize('NFC');
 }
 
 function looseKey(s){
  return rawName(s)
-  .normalize('NFKC')
-  .toLowerCase()
-  .replace(/\s+/gu,'');
+  .normalize('NFC')
+  .toLowerCase();
 }
 
 function editSimilarity(a,b){
@@ -350,7 +571,30 @@ function newPlayerId(){
   Math.random().toString(36).slice(2,10);
 }
 
-/* プレイヤー辞書 */
+function simpleName(s){
+ return /^[A-Za-z0-9][A-Za-z0-9 ]{2,29}$/.test(rawName(s));
+}
+
+function complexName(s){
+ return !!rawName(s)&&!simpleName(s);
+}
+
+function nameQuality(s){
+ let t=rawName(s);
+
+ if(!t)return -100;
+
+ let penalty=0;
+
+ if(t.includes('\uFFFD'))penalty+=30;
+ if(/[\u0000-\u001F]/u.test(t))penalty+=25;
+
+ return -penalty;
+}
+
+/* ==================================================
+ プレイヤー辞書
+================================================== */
 
 function validAvatar(a){
  return Array.isArray(a)&&
@@ -358,50 +602,188 @@ function validAvatar(a){
   a.every(v=>Number.isInteger(v)&&v>=0&&v<=16);
 }
 
+function validNameImage(f){
+ if(!f||f.version!==1)return false;
+
+ const size=
+  NAME_IMAGE_CONFIG.width*
+  NAME_IMAGE_CONFIG.height;
+
+ return typeof f.mask==='string'&&
+  f.mask.length===size/4&&
+  /^[0-9a-f]+$/i.test(f.mask)&&
+  /[1-9a-f]/i.test(f.mask)&&
+  Number.isFinite(f.aspect)&&
+  f.aspect>0&&f.aspect<=100&&
+  Number.isFinite(f.width)&&
+  f.width>0&&f.width<=405&&
+  Number.isFinite(f.height)&&
+  f.height>0&&f.height<=49&&
+  Number.isFinite(f.density)&&
+  f.density>0&&f.density<=1;
+}
+
 function validateDictionary(list){
  if(!Array.isArray(list)){
-  throw new Error('辞書形式が不正です');
+  if(list&&Array.isArray(list.players)){
+   list=list.players;
+  }else{
+   throw new Error('辞書形式が不正です');
+  }
  }
+
+ let ids=new Set();
 
  return list
   .filter(e=>e&&typeof e.name==='string'&&rawName(e.name))
-  .map(e=>({
-   id:String(e.id||newPlayerId()),
-   name:rawName(e.name),
-   aliases:unique(
-    Array.isArray(e.aliases)
-     ?e.aliases.filter(x=>typeof x==='string').map(rawName)
-     :[]
-   ),
-   powers:unique(
-    Array.isArray(e.powers)
-     ?e.powers.map(num)
-     :[]
-   ).slice(-20),
-   avatars:Array.isArray(e.avatars)
-    ?e.avatars.filter(validAvatar).slice(-5)
-    :[],
-   updated:String(e.updated||'')
-  }));
+  .map(e=>{
+   let id=String(e.id||newPlayerId());
+
+   if(ids.has(id)){
+    throw new Error('辞書内でプレイヤーIDが重複しています：'+id);
+   }
+
+   ids.add(id);
+
+   return {
+    id,
+    name:rawName(e.name),
+    aliases:unique(
+     Array.isArray(e.aliases)
+      ?e.aliases.filter(x=>typeof x==='string').map(rawName)
+      :[]
+    ),
+    powers:unique(
+     Array.isArray(e.powers)
+      ?e.powers.map(num)
+      :[]
+    ).slice(-20),
+    avatars:Array.isArray(e.avatars)
+     ?e.avatars.filter(validAvatar).slice(-5)
+     :[],
+    nameImages:Array.isArray(e.nameImages)
+     ?e.nameImages.filter(validNameImage).slice(-NAME_IMAGE_LIMIT)
+     :[],
+    updated:String(e.updated||'')
+   };
+  });
+}
+
+function avatarDistance(a,b){
+ if(!validAvatar(a)||!validAvatar(b))return 1;
+
+ let sum=0;
+
+ for(let i=0;i<a.length;i++){
+  sum+=Math.abs(a[i]-b[i]);
+ }
+
+ return sum/(a.length*16);
+}
+
+function mergeAvatars(a,b){
+ let result=[...(a||[])];
+
+ for(let fp of b||[]){
+  if(!validAvatar(fp))continue;
+
+  if(!result.some(x=>avatarDistance(x,fp)<.025)){
+   result.push(fp);
+  }
+ }
+
+ return result.slice(-5);
+}
+
+function mergeDictionaryEntry(a,b){
+ a.aliases=unique([
+  ...a.aliases,...b.aliases
+ ]);
+
+ a.powers=unique([
+  ...a.powers,...b.powers
+ ]).slice(-20);
+
+ a.avatars=mergeAvatars(
+  a.avatars,b.avatars
+ );
+
+ a.nameImages=mergeNameImages(
+  a.nameImages,b.nameImages
+ );
+
+ if(String(b.updated)>String(a.updated)){
+  a.updated=b.updated;
+ }
+
+ return a;
 }
 
 function loadDictionary(){
  try{
   const saved=localStorage.getItem(DICT_KEY);
+  const migrated=localStorage.getItem(MIGRATION_KEY);
 
-  const old=localStorage.getItem(OLD_DICT_KEY);
+  if(saved!==null){
+   dictionary=validateDictionary(JSON.parse(saved));
 
-  dictionary=validateDictionary(
-   JSON.parse(saved??old??'[]')
+   if(!migrated){
+    localStorage.setItem(MIGRATION_KEY,'1');
+   }
+
+   return;
+  }
+
+  if(migrated){
+   dictionary=[];
+   return;
+  }
+
+  let result=[];
+
+  /*
+   V2.5を優先。
+   V2.4にしか存在しないIDも保持する。
+   異なるIDを名前だけで統合しない。
+  */
+  for(let key of OLD_DICT_KEYS){
+   let old=localStorage.getItem(key);
+
+   if(old===null)continue;
+
+   let entries;
+
+   try{
+    entries=validateDictionary(JSON.parse(old));
+   }catch(e){
+    log('旧辞書読み込み失敗 '+key+'：'+e.message);
+    throw e;
+   }
+
+   for(let e of entries){
+    let existing=result.find(x=>x.id===e.id);
+
+    if(existing){
+     mergeDictionaryEntry(existing,e);
+    }else{
+     result.push(e);
+    }
+   }
+  }
+
+  dictionary=result;
+
+  localStorage.setItem(
+   DICT_KEY,JSON.stringify(dictionary)
   );
 
-  if(saved===null&&old!==null){
-   localStorage.setItem(
-    DICT_KEY,JSON.stringify(dictionary)
-   );
-  }
+  localStorage.setItem(MIGRATION_KEY,'1');
+
+  log('V2.6辞書初回移行：'+dictionary.length+'人');
+
  }catch(e){
   log('辞書読み込み失敗：'+e.message);
+  alert('辞書の読み込み・移行に失敗しました。旧辞書は削除していません。');
  }
 }
 
@@ -410,29 +792,46 @@ function persistDictionary(){
   localStorage.setItem(
    DICT_KEY,JSON.stringify(dictionary)
   );
+
+  localStorage.setItem(MIGRATION_KEY,'1');
+
   renderDictionary();
   return true;
+
  }catch(e){
-  alert('辞書を保存できません。バックアップしてください。');
+  alert('辞書を保存できません。容量不足の可能性があります。JSONバックアップを保存してください。');
   renderDictionary();
   return false;
  }
 }
 
 function renderDictionary(){
+ let images=dictionary.reduce(
+  (s,e)=>s+(e.nameImages||[]).length,0
+ );
+
  $('dictionaryStatus').textContent=
-  '登録済み：'+dictionary.length+'人 / 画像登録：'+
-  dictionary.filter(e=>e.avatars.length).length+'人';
+  '登録済み：'+dictionary.length+'人 / '+
+  'プロフィール画像：'+
+  dictionary.filter(e=>e.avatars.length).length+'人 / '+
+  '名前画像：'+
+  dictionary.filter(e=>e.nameImages?.length).length+
+  '人・'+images+'件';
 
  let root=$('dictionaryList');
  root.replaceChildren();
 
  for(let e of dictionary){
-  let p=document.createElement('p');
+  let p=document.createElement('div');
+  p.className='dictionaryEntry';
+
   let input=document.createElement('input');
 
   input.value=e.name;
   input.disabled=busy;
+  input.dir='auto';
+  input.spellcheck=false;
+  input.autocapitalize='off';
 
   input.onchange=()=>{
    let n=rawName(input.value);
@@ -450,6 +849,15 @@ function renderDictionary(){
     return;
    }
 
+   if(!confirm(
+    'プレイヤーIDを維持して正式名称を変更しますか？\n'+
+    e.name+' → '+n+
+    '\n所有者が変わった場合は、新規プレイヤーとして登録してください。'
+   )){
+    input.value=e.name;
+    return;
+   }
+
    e.name=n;
    e.updated=new Date().toISOString();
 
@@ -459,8 +867,11 @@ function renderDictionary(){
   let info=document.createElement('small');
 
   info.textContent=
-   ' 認識別名：'+e.aliases.join(' / ')+
-   ' / 画像特徴：'+e.avatars.length+'件';
+   'ID：'+e.id+
+   ' / OCR別名：'+e.aliases.join(' / ')+
+   ' / 戦力履歴：'+e.powers.length+'件'+
+   ' / プロフィール画像：'+e.avatars.length+'件'+
+   ' / 名前画像：'+e.nameImages.length+'件';
 
   let del=document.createElement('button');
 
@@ -473,10 +884,33 @@ function renderDictionary(){
    if(!confirm(e.name+'を辞書から削除しますか？'))return;
 
    dictionary=dictionary.filter(x=>x.id!==e.id);
+
+   for(let r of data){
+    if(r.playerId===e.id){
+     r.playerId='';
+     r.nameRegistered=false;
+     r.dictionaryMatched=false;
+     r.nameImageMatched=false;
+    }
+   }
+
+   persistDictionary();
+   render();
+  };
+
+  let clearImages=document.createElement('button');
+
+  clearImages.textContent='名前画像のみ削除';
+  clearImages.disabled=busy||!e.nameImages.length;
+
+  clearImages.onclick=()=>{
+   if(!confirm(e.name+'の名前画像特徴を削除しますか？'))return;
+
+   e.nameImages=[];
    persistDictionary();
   };
 
-  p.append(input,del,info);
+  p.append(input,del,clearImages,info);
   root.append(p);
  }
 }
@@ -493,45 +927,34 @@ function observedNames(r){
  ].map(rawName));
 }
 
-function avatarDistance(a,b){
- if(!validAvatar(a)||!validAvatar(b))return 1;
-
- let sum=0;
-
- for(let i=0;i<a.length;i++){
-  sum+=Math.abs(a[i]-b[i]);
- }
-
- return sum/(a.length*16);
-}
-
-function mergeAvatars(a,b){
- let result=[...a];
-
- for(let fp of b){
-  if(!validAvatar(fp))continue;
-
-  if(!result.some(x=>avatarDistance(x,fp)<.025)){
-   result.push(fp);
-  }
- }
-
- return result.slice(-5);
-}
-
-function registerName(r){
+function registerName(r,forceNew=false){
  if(!rawName(r.name))return false;
 
  let exact=dictionary.filter(e=>
   nameKey(e.name)===nameKey(r.name)
  );
 
- if(exact.length>1){
-  alert('登録名が重複しています');
-  return false;
+ let e=null;
+
+ if(!forceNew){
+  if(exact.length>1){
+   e=exact.find(x=>x.id===r.playerId);
+
+   if(!e){
+    alert('同じ正式名称の登録が複数あります。既存IDを特定できません。');
+    return false;
+   }
+  }else{
+   e=exact[0]||null;
+  }
  }
 
- let e=exact[0];
+ if(e&&data.some(x=>
+  x!==r&&x.playerId===e.id
+ )){
+  alert('同じイベントの別の行にこのプレイヤーIDが割り当てられています。');
+  return false;
+ }
 
  if(!e){
   e={
@@ -540,6 +963,7 @@ function registerName(r){
    aliases:[],
    powers:[],
    avatars:[],
+   nameImages:[],
    updated:''
   };
 
@@ -575,11 +999,30 @@ function registerName(r){
   r.avatars||[]
  );
 
+ /*
+  名前画像特徴の保存は明示的な登録時のみ。
+  自動辞書照合では辞書を更新しない。
+ */
+ e.nameImages=mergeNameImages(
+  e.nameImages||[],
+  rowNameImages(r)
+ );
+
  e.updated=new Date().toISOString();
 
  r.playerId=e.id;
  r.nameRegistered=true;
  r.nameReview=false;
+ r.identityConflict=false;
+ r.nameConfidence=100;
+
+ refreshLow(r);
+
+ log(
+  '正式名称登録：'+e.name+
+  ' / ID：'+e.id+
+  ' / 名前画像 '+e.nameImages.length+'件'
+ );
 
  return true;
 }
@@ -594,29 +1037,40 @@ $('saveConfirmed').onclick=()=>{
   return;
  }
 
+ if(!confirm(
+  rows.length+'人の正式名称と名前画像特徴を辞書へ登録しますか？'
+ ))return;
+
  let count=0;
 
  for(let r of rows){
   if(registerName(r))count++;
  }
 
- persistDictionary();
+ let saved=persistDictionary();
  render();
 
- alert(count+'人の名前を登録しました');
+ alert(
+  count+'人の名前を登録しました'+
+  (saved?'':'（端末への保存失敗・バックアップしてください）')
+ );
 };
 
 function downloadFile(content,type,filename){
  let a=document.createElement('a');
 
- a.href=URL.createObjectURL(
+ let url=URL.createObjectURL(
   new Blob([content],{type})
  );
 
+ a.href=url;
  a.download=filename;
- a.click();
 
- setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ document.body.append(a);
+ a.click();
+ a.remove();
+
+ setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 
 $('exportDictionary').onclick=()=>{
@@ -625,7 +1079,7 @@ $('exportDictionary').onclick=()=>{
  downloadFile(
   JSON.stringify(dictionary,null,2),
   'application/json',
-  'aoz-player-dictionary-v25.json'
+  'aoz-player-dictionary-v26.json'
  );
 };
 
@@ -646,36 +1100,33 @@ $('dictionaryFile').onchange=async()=>{
   );
 
   if(!confirm(
-   incoming.length+'人の辞書を読み込みますか？'
+   incoming.length+'人の辞書を読み込みますか？\n'+
+   '同一IDは履歴を統合し、異なるIDは維持します。'
   ))return;
 
   for(let e of incoming){
-   let existing=dictionary.find(x=>
-    nameKey(x.name)===nameKey(e.name)
-   );
+   let existing=dictionary.find(x=>x.id===e.id);
 
    if(existing){
-    existing.aliases=unique([
-     ...existing.aliases,...e.aliases
-    ]);
-
-    existing.powers=unique([
-     ...existing.powers,...e.powers
-    ]).slice(-20);
-
-    existing.avatars=mergeAvatars(
-     existing.avatars,e.avatars
-    );
-   }else{
-    if(dictionary.some(x=>x.id===e.id)){
-     e.id=newPlayerId();
+    if(nameKey(existing.name)!==nameKey(e.name)){
+     if(confirm(
+      '同一IDの正式名称が異なります。\n'+
+      '現在：'+existing.name+
+      '\n読み込み：'+e.name+
+      '\n読み込み側の正式名称に変更しますか？'
+     )){
+      existing.name=e.name;
+     }
     }
 
+    mergeDictionaryEntry(existing,e);
+   }else{
     dictionary.push(e);
    }
   }
 
   persistDictionary();
+  render();
 
  }catch(e){
   alert('辞書読み込みエラー：'+e.message);
@@ -687,13 +1138,28 @@ $('dictionaryFile').onchange=async()=>{
 $('clearDictionary').onclick=()=>{
  if(busy)return;
 
- if(!confirm('登録済み辞書をすべて削除しますか？'))return;
+ if(!confirm(
+  '登録済み辞書をすべて削除しますか？\n'+
+  '旧バージョンの辞書は自動復活しません。'
+ ))return;
 
  dictionary=[];
+
+ for(let r of data){
+  r.playerId='';
+  r.nameRegistered=false;
+  r.dictionaryMatched=false;
+  r.nameImageMatched=false;
+  r.dictionarySuggestions=[];
+ }
+
  persistDictionary();
+ render();
 };
 
-/* イベント入力欄 */
+/* ==================================================
+ イベント入力欄
+================================================== */
 
 for(const [k,l] of Object.entries(fields)){
  let p=document.createElement('p');
@@ -767,6 +1233,19 @@ function reset(){
  originalImage=null;
  originalURL='';
 
+ nameOCRSkipped=0;
+ nameOCRSkippedRows=0;
+ dictionaryOCRSkipped=0;
+ simpleOCRSkipped=0;
+ additionalNameOCR=0;
+ nameImageMatches=0;
+ dictionaryConflicts=0;
+ highConfidenceConflicts=0;
+ multilingualStarts=0;
+ multilingualFailed=false;
+ initialNameReview=0;
+ regressionProtected=false;
+
  for(let k in fields)$(k).value='';
 
  $('log').textContent='';
@@ -792,6 +1271,9 @@ function thumbnails(){
 
   box.append(im,label);
 
+  let controls=document.createElement('div');
+  controls.className='thumbControls';
+
   for(let delta of [-1,1]){
    let b=document.createElement('button');
    b.textContent=delta<0?'←':'→';
@@ -810,9 +1292,10 @@ function thumbnails(){
     $('status').textContent='画像順を変更しました';
    };
 
-   box.append(b);
+   controls.append(b);
   }
 
+  box.append(controls);
   d.append(box);
  });
 }
@@ -834,7 +1317,9 @@ $('files').onchange=()=>{
  $('status').textContent=`${files.length}枚選択済み`;
 };
 
-/* 元画像の解像度を維持 */
+/* ==================================================
+ 元画像の解像度を維持
+================================================== */
 
 async function load(f){
  let im;
@@ -951,7 +1436,9 @@ async function read(w,c,white='',psm='7'){
  };
 }
 
-/* イベント情報認識 */
+/* ==================================================
+ イベント情報認識：V2.5維持
+================================================== */
 
 async function header(w,page){
  let r=await read(
@@ -1038,7 +1525,9 @@ async function header(w,page){
  return true;
 }
 
-/* 枠線検出 */
+/* ==================================================
+ 枠線検出：V2.5維持
+================================================== */
 
 function detectOriginal(){
  let h=canvas.height;
@@ -1165,7 +1654,10 @@ function detect(){
  return ys.sort((a,b)=>a-b);
 }
 
-/* 重複判定 */
+/* ==================================================
+ 基本重複判定：V2.5維持
+ 名前画像辞書はこの処理に介入しない
+================================================== */
 
 function fingerprint(y){
  let c=document.createElement('canvas');
@@ -1385,17 +1877,34 @@ function chooseNumeric(results,parser){
  };
 }
 
-/* 基本名前・戦力認識 */
+/* ==================================================
+ 基本名前・戦力認識
+ 基本OCRの条件と選択方式はV2.5維持
+ 実際のOCR処理履歴のみ追加
+================================================== */
 
-async function readIdentity(w,y){
+async function readIdentity(w,y,page){
  let n=await read(w,patch(244,y+25,400,40));
- let names=[n];
+
+ let names=[{
+  ...n,
+  source:`base:${page}:${y}:1`,
+  family:'base',
+  page
+ }];
 
  if(!n.text||n.confidence<75||norm(n.text).length<2){
-  names.push(
-   await read(w,patch(244,y+24,400,43,0))
-  );
+  let a=await read(w,patch(244,y+24,400,43,0));
+
+  names.push({
+   ...a,
+   source:`base:${page}:${y}:0`,
+   family:'base',
+   page
+  });
  }
+
+ let evidence=names.map(x=>({...x}));
 
  names=names.filter(r=>r.text);
  names.sort((a,b)=>b.confidence-a.confidence);
@@ -1431,13 +1940,16 @@ async function readIdentity(w,y){
   name:best.text,
   nameConfidence:best.confidence,
   nameCandidates:unique(names.map(r=>r.text)),
+  nameEvidence:evidence,
   power:power.value,
   powerConfidence:power.confidence,
   powerCandidates:power.candidates
  };
 }
 
-/* 横線画像認識 */
+/* ==================================================
+ 横線画像認識・得点認識：V2.5維持
+================================================== */
 
 function detectDash(y){
  const x0=645;
@@ -1570,7 +2082,9 @@ async function readScore(w,y){
  };
 }
 
-/* プロフィール画像特徴 */
+/* ==================================================
+ プロフィール画像特徴：V2.5維持
+================================================== */
 
 function avatarFingerprint(y){
  let source=originalPatch(
@@ -1601,12 +2115,300 @@ function avatarFingerprint(y){
  return result;
 }
 
+/* ==================================================
+ V2.6 名前画像特徴
+ プロフィール画像・戦力を含めない専用領域
+================================================== */
+
+function nameSource(y,scale=3){
+ /*
+  x=238～643
+  y+15～y+64
+
+  プロフィール画像はx=116～212。
+  戦力文字はy+66以降。
+ */
+ return originalPatch(238,y+15,405,49,scale);
+}
+
+function encodeMask(bits){
+ let s='';
+
+ for(let i=0;i<bits.length;i+=4){
+  let v=
+   (bits[i]?8:0)|
+   (bits[i+1]?4:0)|
+   (bits[i+2]?2:0)|
+   (bits[i+3]?1:0);
+
+  s+=v.toString(16);
+ }
+
+ return s;
+}
+
+const decodedMaskCache=new WeakMap();
+
+function decodeMask(f){
+ if(decodedMaskCache.has(f)){
+  return decodedMaskCache.get(f);
+ }
+
+ let result=new Uint8Array(f.mask.length*4);
+
+ for(let i=0;i<f.mask.length;i++){
+  let v=parseInt(f.mask[i],16);
+
+  result[i*4]=(v>>3)&1;
+  result[i*4+1]=(v>>2)&1;
+  result[i*4+2]=(v>>1)&1;
+  result[i*4+3]=v&1;
+ }
+
+ decodedMaskCache.set(f,result);
+
+ return result;
+}
+
+function extractNameFingerprint(y){
+ const scale=3;
+
+ let c=nameSource(y,scale);
+ let g=c.getContext('2d',{willReadFrequently:true});
+ let im=g.getImageData(0,0,c.width,c.height);
+
+ let w=c.width,h=c.height;
+
+ let minX=w,minY=h,maxX=-1,maxY=-1;
+ let total=0;
+
+ /*
+  明るい文字・緑色文字・装飾色を抽出。
+  特殊記号を文字種で除外しない。
+ */
+ for(let yy=0;yy<h;yy++){
+  for(let xx=0;xx<w;xx++){
+   let i=(yy*w+xx)*4;
+
+   let r=im.data[i];
+   let gr=im.data[i+1];
+   let b=im.data[i+2];
+
+   let light=r*.299+gr*.587+b*.114;
+
+   let colored=
+    Math.max(r,gr,b)>150&&
+    Math.max(r,gr,b)-Math.min(r,gr,b)>45;
+
+   let green=
+    gr>80&&gr>r*1.15&&gr>b*1.10;
+
+   let ink=light>125||green||colored;
+
+   im.data[i]=
+   im.data[i+1]=
+   im.data[i+2]=ink?255:0;
+
+   if(ink){
+    total++;
+    minX=Math.min(minX,xx);
+    minY=Math.min(minY,yy);
+    maxX=Math.max(maxX,xx);
+    maxY=Math.max(maxY,yy);
+   }
+  }
+ }
+
+ if(total<12||maxX<minX||maxY<minY)return null;
+
+ let bw=maxX-minX+1;
+ let bh=maxY-minY+1;
+
+ let density=total/(bw*bh);
+
+ /*
+  背景全体や大きな枠線を誤登録しない。
+  短い記号名も考慮し、文字数では除外しない。
+ */
+ if(density>.90||density<.015)return null;
+
+ if(
+  bw>=w*.98&&
+  bh>=h*.90
+ )return null;
+
+ g.putImageData(im,0,0);
+
+ let normalized=document.createElement('canvas');
+
+ normalized.width=NAME_IMAGE_CONFIG.width;
+ normalized.height=NAME_IMAGE_CONFIG.height;
+
+ let ng=normalized.getContext(
+  '2d',{willReadFrequently:true}
+ );
+
+ ng.fillStyle='#000';
+ ng.fillRect(0,0,normalized.width,normalized.height);
+
+ /*
+  文字形状を共通サイズに変換。
+  実際の横幅・高さ・縦横比は別途保持。
+ */
+ ng.imageSmoothingEnabled=true;
+
+ ng.drawImage(
+  c,
+  minX,minY,bw,bh,
+  2,2,
+  normalized.width-4,
+  normalized.height-4
+ );
+
+ let p=ng.getImageData(
+  0,0,normalized.width,normalized.height
+ ).data;
+
+ let bits=new Uint8Array(
+  normalized.width*normalized.height
+ );
+
+ let ink=0;
+
+ for(let i=0;i<bits.length;i++){
+  bits[i]=p[i*4]>=100?1:0;
+  ink+=bits[i];
+ }
+
+ if(ink<8)return null;
+
+ let feature={
+  version:1,
+  mask:encodeMask(bits),
+  aspect:bw/bh,
+  width:bw/scale,
+  height:bh/scale,
+  density
+ };
+
+ return validNameImage(feature)?feature:null;
+}
+
+function nameImageDistance(a,b){
+ if(!validNameImage(a)||!validNameImage(b))return 1;
+
+ let aspectPenalty=
+  Math.abs(Math.log(a.aspect/b.aspect));
+
+ let widthPenalty=
+  Math.abs(a.width-b.width)/
+  Math.max(a.width,b.width);
+
+ let heightPenalty=
+  Math.abs(a.height-b.height)/
+  Math.max(a.height,b.height);
+
+ if(
+  aspectPenalty>.40||
+  widthPenalty>.30||
+  heightPenalty>.35
+ )return 1;
+
+ let aa=decodeMask(a);
+ let bb=decodeMask(b);
+
+ let w=NAME_IMAGE_CONFIG.width;
+ let h=NAME_IMAGE_CONFIG.height;
+
+ let best=1;
+
+ /*
+  小さな切り出し位置のずれを許容。
+  背景一致ではなく文字画素の一致を評価。
+ */
+ for(let dy=-1;dy<=1;dy++){
+  for(let dx=-2;dx<=2;dx++){
+   let diff=0,ink=0;
+
+   for(let yy=0;yy<h;yy++){
+    for(let xx=0;xx<w;xx++){
+     let ax=aa[yy*w+xx];
+
+     let bx=xx+dx;
+     let by=yy+dy;
+
+     let bv=
+      bx>=0&&bx<w&&by>=0&&by<h
+       ?bb[by*w+bx]:0;
+
+     diff+=ax!==bv;
+     ink+=ax||bv;
+    }
+   }
+
+   if(ink)best=Math.min(best,diff/ink);
+  }
+ }
+
+ let result=
+  best*.80+
+  Math.min(1,aspectPenalty)*.09+
+  widthPenalty*.06+
+  heightPenalty*.03+
+  Math.abs(a.density-b.density)*.02;
+
+ return Math.min(1,result);
+}
+
+function mergeNameImages(a,b){
+ let result=(a||[]).filter(validNameImage);
+
+ for(let f of b||[]){
+  if(!validNameImage(f))continue;
+
+  if(!result.some(x=>
+   nameImageDistance(x,f)<
+   NAME_IMAGE_CONFIG.duplicateDistance
+  )){
+   result.push(f);
+  }
+ }
+
+ return result.slice(-NAME_IMAGE_LIMIT);
+}
+
+function rowNameImages(r){
+ return (r.obs||[])
+  .map(o=>o.nameImage)
+  .filter(validNameImage);
+}
+
+function bestNameImageDistance(r,e){
+ let best=1;
+ let current=rowNameImages(r);
+
+ for(let a of current){
+  for(let b of e.nameImages||[]){
+   best=Math.min(best,nameImageDistance(a,b));
+  }
+ }
+
+ return best;
+}
+
+/* ==================================================
+ 行生成・統合：基本集計維持
+================================================== */
+
 function makeRow(o){
  return {
   id:++sequence,
   name:o.name,
   originalName:o.name,
+  baseName:o.name,
   nameCandidates:o.nameCandidates||[],
+  nameEvidence:o.nameEvidence||[],
+  nameRanking:[],
   power:o.power,
   points:o.points,
   obs:[o],
@@ -1628,6 +2430,8 @@ function makeRow(o){
   dictionaryMatched:false,
   dictionarySuggestions:[],
   avatarSuggestion:false,
+  nameImageMatched:false,
+  identityConflict:false,
   playerId:'',
   nameRegistered:false,
   low:o.nameConfidence<75||
@@ -1650,6 +2454,11 @@ function combine(a,b){
   ...(a.nameCandidates||[]),
   ...(b.nameCandidates||[])
  ]);
+
+ a.nameEvidence=[
+  ...(a.nameEvidence||[]),
+  ...(b.nameEvidence||[])
+ ];
 
  a.visualDash=a.visualDash||b.visualDash;
 
@@ -1805,7 +2614,10 @@ function finalizeAbsent(){
  }
 }
 
-/* 基本ページ解析 */
+/* ==================================================
+ 基本ページ解析
+ 名前画像抽出は基本集計終了後に実施
+================================================== */
 
 async function parse(w,page){
  let ys=detect();
@@ -1873,7 +2685,7 @@ async function parse(w,page){
    continue;
   }
 
-  let identity=await readIdentity(w,y);
+  let identity=await readIdentity(w,y,page);
 
   let score={
    points:null,
@@ -1950,12 +2762,66 @@ async function parse(w,page){
  previousPage=pageRows;
 }
 
-/* V2.5 名前専用高解像度処理 */
+/* ==================================================
+ V2.6 名前画像一括抽出
+ 画像ごとに処理し、再読み込みを減らす
+================================================== */
 
-function namePatchV25(y,mode=0){
- let c=originalPatch(
-  238,y+15,405,49,4
- );
+async function collectNameImages(){
+ let pages=new Map();
+
+ for(let r of data){
+  for(let o of r.obs){
+   if(!files[o.page])continue;
+
+   if(!pages.has(o.page)){
+    pages.set(o.page,[]);
+   }
+
+   pages.get(o.page).push(o);
+  }
+ }
+
+ let count=0;
+ let index=0;
+
+ for(let [page,observations] of pages){
+  if(cancel)break;
+
+  $('status').textContent=
+   `名前画像特徴抽出 ${++index}/${pages.size}枚`;
+
+  await load(files[page]);
+
+  for(let o of observations){
+   try{
+    o.nameImage=extractNameFingerprint(o.y);
+
+    if(o.nameImage)count++;
+
+   }catch(e){
+    o.nameImage=null;
+
+    log(
+     '名前画像抽出失敗：画像'+(page+1)+
+     ' / y='+o.y+' / '+e.message
+    );
+   }
+  }
+
+  $('bar').value=.75+.04*(index/pages.size);
+  updateTimer();
+ }
+
+ log('名前画像特徴抽出：'+count+'件');
+}
+
+/* ==================================================
+ 名前専用高解像度OCR
+================================================== */
+
+function namePatchV26(y,mode=0){
+ let c=nameSource(y,4);
 
  let g=c.getContext('2d');
  let im=g.getImageData(0,0,c.width,c.height);
@@ -2002,261 +2868,216 @@ function namePatchV25(y,mode=0){
  return padded;
 }
 
-function nameQuality(s){
- let t=rawName(s);
+/* ==================================================
+ OCR候補評価
+ 実際のOCR処理IDで重複を排除
+================================================== */
 
- if(!t)return -100;
+function collectEvidence(r){
+ let map=new Map();
 
- let penalty=0;
+ let all=[
+  ...(r.nameEvidence||[]),
+  ...r.obs.flatMap(o=>o.nameEvidence||[])
+ ];
 
- if(t.includes('\uFFFD'))penalty+=20;
- if(/[\u0000-\u001F]/u.test(t))penalty+=20;
+ for(let c of all){
+  if(!c.source||!rawName(c.text))continue;
 
- return -penalty;
+  let existing=map.get(c.source);
+
+  if(!existing||c.confidence>existing.confidence){
+   map.set(c.source,c);
+  }
+ }
+
+ return [...map.values()];
 }
 
-function chooseNameV25(candidates,original){
+function rankNameCandidates(candidates){
  let groups=new Map();
+ let sources=new Set();
 
  for(let c of candidates){
   let text=rawName(c.text);
 
-  if(!text)continue;
+  if(!text||!c.source||sources.has(c.source))continue;
 
-  let key=text.normalize('NFC');
+  sources.add(c.source);
+
+  let key=nameKey(text);
 
   if(!groups.has(key)){
    groups.set(key,{
     text,
     confidence:0,
     sources:new Set(),
-    pages:new Set()
+    strongSources:new Set(),
+    pages:new Set(),
+    strongPages:new Set(),
+    families:new Set(),
+    readings:[]
    });
   }
 
   let g=groups.get(key);
 
-  g.confidence=Math.max(
-   g.confidence,c.confidence||0
+  let confidence=Math.max(
+   0,Math.min(100,Number(c.confidence)||0)
   );
 
-  g.sources.add(c.source||'');
+  g.confidence=Math.max(g.confidence,confidence);
+
+  g.sources.add(c.source);
+  g.readings.push(confidence);
 
   if(Number.isInteger(c.page)){
    g.pages.add(c.page);
   }
+
+  if(confidence>=80){
+   g.strongSources.add(c.source);
+   g.families.add(c.family||'unknown');
+
+   if(Number.isInteger(c.page)){
+    g.strongPages.add(c.page);
+   }
+  }
  }
 
- let ranked=[...groups.values()]
-  .map(g=>({
-   ...g,
-   quality:
+ return [...groups.values()]
+  .map(g=>{
+   let sorted=[...g.readings].sort((a,b)=>b-a);
+
+   let quality=
     g.confidence+
-    Math.min(Math.max(g.sources.size-1,0),3)*5+
-    Math.min(Math.max(g.pages.size-1,0),2)*8+
-    nameQuality(g.text)
-  }))
+    Math.min(Math.max(g.strongSources.size-1,0),2)*3+
+    Math.min(Math.max(g.strongPages.size-1,0),2)*9+
+    Math.min(Math.max(g.families.size-1,0),1)*3+
+    nameQuality(g.text);
+
+   return {
+    ...g,
+    quality,
+    secondConfidence:sorted[1]||0
+   };
+  })
   .sort((a,b)=>b.quality-a.quality);
+}
+
+function strongNameConflict(ranked){
+ if(ranked.length<2)return false;
+
+ let best=ranked[0];
+
+ return ranked.slice(1).some(g=>{
+  if(g.confidence<85)return false;
+  if(best.confidence<85)return false;
+
+  let independentlySupported=
+   g.strongPages.size>=2||
+   g.strongSources.size>=2;
+
+  return (
+   independentlySupported||
+   best.quality-g.quality<12
+  );
+ });
+}
+
+function chooseNameV26(candidates,original){
+ let ranked=rankNameCandidates(candidates);
 
  if(!ranked.length){
   return {
    name:original,
    confidence:0,
    review:true,
-   candidates:[]
+   conflict:false,
+   candidates:[],
+   ranked
   };
  }
 
  let best=ranked[0];
  let second=ranked[1];
 
+ let conflict=strongNameConflict(ranked);
+
+ let margin=second
+  ?best.quality-second.quality
+  :100;
+
+ let singleReliable=
+  simpleName(best.text)&&
+  best.confidence>=95&&
+  nameQuality(best.text)===0&&
+  !conflict&&
+  (!second||second.confidence<80||margin>=15);
+
+ let repeatedReliable=
+  best.confidence>=87&&
+  best.strongSources.size>=2&&
+  !conflict&&
+  (!second||second.confidence<80||margin>=10);
+
+ let multiPageReliable=
+  best.confidence>=84&&
+  best.strongPages.size>=2&&
+  !conflict&&
+  (!second||second.confidence<80||margin>=10);
+
  let reliable=
-  best.confidence>=85&&
-  best.sources.size>=2&&
-  (!second||best.quality-second.quality>=10);
+  singleReliable||
+  repeatedReliable||
+  multiPageReliable;
 
- let chosen=reliable||!original
-  ?best.text:original;
+ /*
+  複雑なUnicode名は単一OCRだけでは
+  自動的に確認済み扱いにしない。
+ */
+ if(
+  complexName(best.text)&&
+  best.strongPages.size<2&&
+  best.families.size<2
+ ){
+  reliable=false;
+ }
 
- let chosenGroup=ranked.find(g=>g.text===chosen);
+ let chosen=
+  reliable||!original
+   ?best.text
+   :original;
+
+ let chosenGroup=ranked.find(g=>
+  nameKey(g.text)===nameKey(chosen)
+ );
 
  return {
   name:chosen,
   confidence:chosenGroup?.confidence||0,
-  review:
-   ranked.length>1||
-   best.confidence<85||
-   !chosen,
-  candidates:ranked.map(g=>g.text)
+  review:!reliable||conflict||!chosen,
+  conflict,
+  candidates:ranked.map(g=>g.text),
+  ranked
  };
 }
 
-/* 名前追加解析 */
-
-async function enhanceAllNames(baseWorker){
- let languages=$('nameLanguages').value;
-
- $('status').textContent='多言語名前認識エンジン準備中';
-
- try{
-  nameWorker=await Tesseract.createWorker(languages);
- }catch(e){
-  issues.push('追加言語読み込み失敗：基本OCRを使用');
-  log(e.message);
-  nameWorker=null;
- }
-
- let worker=nameWorker||baseWorker;
- let loadedPage=-1;
-
- for(let i=0;i<data.length&&!cancel;i++){
-  let r=data[i];
-
-  $('status').textContent=
-   `名前高精度解析 ${i+1}/${data.length}人`;
-
-  $('bar').value=.75+.24*(i/data.length);
-
-  updateTimer();
-
-  r.originalName=r.name;
-
-  let candidates=[
-   {
-    text:r.name,
-    confidence:r.nameConfidence,
-    source:'base'
-   }
-  ];
-
-  for(let o of r.obs){
-   if(o.name){
-    candidates.push({
-     text:o.name,
-     confidence:o.nameConfidence,
-     source:'base-page-'+o.page,
-     page:o.page
-    });
-   }
-  }
-
-  let observations=r.obs.length>1
-   ?[r.obs[0],r.obs[r.obs.length-1]]
-   :r.obs.slice(0,1);
-
-  for(let o of observations){
-   if(cancel)break;
-   if(!files[o.page])continue;
-
-   if(loadedPage!==o.page){
-    await load(files[o.page]);
-    loadedPage=o.page;
-   }
-
-   let a=await read(
-    worker,namePatchV25(o.y,0),'','7'
-   );
-
-   candidates.push({
-    ...a,
-    source:'original-'+o.page+'-0',
-    page:o.page
-   });
-
-   if(cancel)break;
-
-   let b=await read(
-    worker,namePatchV25(o.y,1),'','7'
-   );
-
-   candidates.push({
-    ...b,
-    source:'original-'+o.page+'-1',
-    page:o.page
-   });
-
-   let difficult=
-    !a.text||
-    a.confidence<90||
-    rawName(a.text)!==rawName(b.text)||
-    rawName(a.text)!==rawName(r.originalName)||
-    /[^\p{L}\p{N}\s]/u.test(r.originalName);
-
-   if(difficult&&!cancel){
-    let c=await read(
-     worker,namePatchV25(o.y,2),'','7'
-    );
-
-    candidates.push({
-     ...c,
-     source:'original-'+o.page+'-2',
-     page:o.page
-    });
-   }
-
-   if(difficult&&!cancel){
-    let d=await read(
-     baseWorker,namePatchV25(o.y,3),'','7'
-    );
-
-    candidates.push({
-     ...d,
-     source:'base-high-'+o.page,
-     page:o.page
-    });
-   }
-
-   if(
-    difficult&&!cancel&&
-    candidates.every(c=>c.confidence<85)
-   ){
-    let e=await read(
-     worker,namePatchV25(o.y,0),'','13'
-    );
-
-    candidates.push({
-     ...e,
-     source:'raw-line-'+o.page,
-     page:o.page
-    });
-   }
-  }
-
-  if(cancel)break;
-
-  let result=chooseNameV25(
-   candidates,r.originalName
+function refreshLow(r){
+ r.low=
+  r.nameConfidence<75||
+  r.powerConfidence<75||
+  (
+   !r.auto&&
+   r.points!=='--'&&
+   r.scoreConfidence<75
   );
-
-  r.name=result.name;
-  r.nameConfidence=result.confidence;
-
-  if(r.name!==r.originalName)nameChanges++;
-
-  r.nameCandidates=unique([
-   ...observedNames(r),
-   ...result.candidates
-  ]);
-
-  r.nameReview=result.review;
-
-  r.low=
-   r.nameConfidence<75||
-   r.powerConfidence<75||
-   (
-    !r.auto&&r.points!=='--'&&r.scoreConfidence<75
-   );
-
-  log(
-   '名前再解析：'+r.originalName+' → '+r.name+
-   ' / 候補：'+r.nameCandidates.join(' | ')
-  );
- }
-
- namePassComplete=!cancel;
 }
 
-/* 辞書・プロフィール画像照合 */
+/* ==================================================
+ 辞書照合
+ 名前画像・OCR・戦力・プロフィール画像を評価
+================================================== */
 
 function powerSupport(r,e){
  if(r.power===null||!r.power)return false;
@@ -2281,8 +3102,13 @@ function bestAvatarDistance(r,e){
 }
 
 function dictionaryMatches(r){
+ let evidence=collectEvidence(r);
+ let ranked=rankNameCandidates(evidence);
+
  let names=unique([
-  r.name,...observedNames(r)
+  r.name,
+  ...ranked.map(g=>g.text),
+  ...observedNames(r)
  ]);
 
  let results=[];
@@ -2290,7 +3116,9 @@ function dictionaryMatches(r){
  for(let e of dictionary){
   let aliases=unique([e.name,...e.aliases]);
 
-  let exact=aliases.some(a=>
+  let exact=nameKey(r.name)===nameKey(e.name);
+
+  let aliasExact=e.aliases.some(a=>
    nameKey(a)===nameKey(r.name)
   );
 
@@ -2298,14 +3126,28 @@ function dictionaryMatches(r){
    aliases.some(a=>nameKey(a)===nameKey(n))
   );
 
+  let strongOCR=ranked.some(g=>
+   g.confidence>=85&&
+   aliases.some(a=>nameKey(a)===nameKey(g.text))
+  );
+
+  let exactConfidence=0;
+
+  for(let g of ranked){
+   if(aliases.some(a=>nameKey(a)===nameKey(g.text))){
+    exactConfidence=Math.max(
+     exactConfidence,g.confidence
+    );
+   }
+  }
+
   let similarity=0;
 
   for(let n of names){
    for(let a of aliases){
     similarity=Math.max(
      similarity,
-     editSimilarity(looseKey(n),looseKey(a)),
-     sim(n,a)
+     editSimilarity(looseKey(n),looseKey(a))
     );
    }
   }
@@ -2314,24 +3156,99 @@ function dictionaryMatches(r){
   let avatar=bestAvatarDistance(r,e);
   let imageSupport=avatar<.055;
 
+  let nameDistance=bestNameImageDistance(r,e);
+
+  let nameImageStrong=
+   nameDistance<=NAME_IMAGE_CONFIG.strongDistance;
+
+  let nameImageVeryStrong=
+   nameDistance<=NAME_IMAGE_CONFIG.veryStrongDistance;
+
+  let nameImageCandidate=
+   nameDistance<=NAME_IMAGE_CONFIG.candidateDistance;
+
+  let score=
+   (exact?38:aliasExact?35:candidateExact?30:similarity*23)+
+   (strongOCR?12:0)+
+   (nameImageCandidate?(1-nameDistance)*55:0)+
+   (power?7:0)+
+   (imageSupport?9:0);
+
+  /*
+   プロフィール画像＋戦力だけでは
+   自動確定しない。
+  */
+  let imageConfirmed=
+   nameImageStrong&&
+   (
+    strongOCR||
+    (
+     candidateExact&&
+     (power||imageSupport)
+    )||
+    (
+     nameImageVeryStrong&&
+     power&&imageSupport
+    )||
+    (
+     nameImageVeryStrong&&
+     similarity>=.72&&
+     (power||imageSupport)
+    )
+   );
+
+  /*
+   旧辞書に名前画像がない場合の互換照合。
+   OCR完全一致に加え、戦力または画像の裏付け。
+  */
+  let textConfirmed=
+   (exact||aliasExact||candidateExact)&&
+   strongOCR&&
+   (
+    power||
+    imageSupport||
+    (
+     exact&&
+     exactConfidence>=96&&
+     simpleName(e.name)
+    )
+   )&&
+   !(
+    rowNameImages(r).length&&
+    e.nameImages?.length&&
+    nameDistance>.40
+   );
+
+  let autoEligible=
+   imageConfirmed||textConfirmed;
+
   if(
    exact||
+   aliasExact||
    candidateExact||
    similarity>=.70||
+   nameImageCandidate||
    (imageSupport&&power)
   ){
    results.push({
     entry:e,
     exact,
+    aliasExact,
     candidateExact,
+    strongOCR,
+    exactConfidence,
     similarity,
     power,
     avatar,
     imageSupport,
-    score:
-     (exact?100:candidateExact?90:similarity*80)+
-     (power?5:0)+
-     (imageSupport?12:0)
+    nameDistance,
+    nameImageStrong,
+    nameImageVeryStrong,
+    nameImageCandidate,
+    imageConfirmed,
+    textConfirmed,
+    autoEligible,
+    score
    });
   }
  }
@@ -2339,87 +3256,571 @@ function dictionaryMatches(r){
  return results.sort((a,b)=>b.score-a.score);
 }
 
+function evaluateDictionary(r){
+ if(!$('useDictionary').checked){
+  return {matches:[],best:null,conflict:false};
+ }
+
+ let matches=dictionaryMatches(r);
+
+ if(!matches.length){
+  return {matches,best:null,conflict:false};
+ }
+
+ let eligible=matches.filter(m=>m.autoEligible);
+
+ if(!eligible.length){
+  let plausible=matches.filter(m=>
+   m.exact||
+   m.aliasExact||
+   m.strongOCR||
+   m.nameImageStrong
+  );
+
+  return {
+   matches,
+   best:null,
+   conflict:plausible.length>1
+  };
+ }
+
+ let best=eligible[0];
+
+ let competing=matches.some(m=>{
+  if(m.entry.id===best.entry.id)return false;
+
+  let scoreClose=best.score-m.score<12;
+
+  let imageClose=
+   best.nameImageStrong&&
+   m.nameImageStrong&&
+   Math.abs(best.nameDistance-m.nameDistance)<
+    NAME_IMAGE_CONFIG.conflictMargin;
+
+  let exactConflict=
+   m.strongOCR&&
+   (m.exact||m.aliasExact||m.candidateExact);
+
+  return (
+   (m.autoEligible&&scoreClose)||
+   imageClose||
+   exactConflict
+  );
+ });
+
+ let ranked=rankNameCandidates(collectEvidence(r));
+
+ let conflictingOCR=ranked.some(g=>
+  g.confidence>=90&&
+  ![best.entry.name,...best.entry.aliases]
+   .some(n=>nameKey(n)===nameKey(g.text))&&
+  (
+   g.strongPages.size>=2||
+   g.strongSources.size>=2
+  )
+ );
+
+ /*
+  名前画像が非常に強く一致していても、
+  強い別候補が存在する場合は自動確定しない。
+ */
+ if(competing||conflictingOCR){
+  return {matches,best:null,conflict:true};
+ }
+
+ return {matches,best,conflict:false};
+}
+
+function buildDictionaryProposals(){
+ let result=new Map();
+
+ if(!$('useDictionary').checked)return result;
+
+ for(let r of data){
+  result.set(r.id,evaluateDictionary(r));
+ }
+
+ let claims=new Map();
+
+ for(let [id,evaluation] of result){
+  if(!evaluation.best)continue;
+
+  let pid=evaluation.best.entry.id;
+
+  if(!claims.has(pid))claims.set(pid,[]);
+
+  claims.get(pid).push(id);
+ }
+
+ for(let ids of claims.values()){
+  if(ids.length<2)continue;
+
+  for(let id of ids){
+   let e=result.get(id);
+
+   e.best=null;
+   e.conflict=true;
+  }
+ }
+
+ /*
+  別行に同じ正式名称が残っている場合も
+  IDの自動確定を保留する。
+ */
+ for(let r of data){
+  let e=result.get(r.id);
+
+  if(!e?.best)continue;
+
+  if(data.some(x=>
+   x!==r&&
+   nameKey(x.name)===nameKey(e.best.entry.name)
+  )){
+   e.best=null;
+   e.conflict=true;
+  }
+ }
+
+ return result;
+}
+
 function applyDictionary(){
  if(!$('useDictionary').checked)return;
 
- let proposals=[];
+ let proposals=buildDictionaryProposals();
 
  for(let r of data){
   r.dictionarySuggestions=[];
   r.dictionaryMatched=false;
   r.avatarSuggestion=false;
+  r.nameImageMatched=false;
+  r.identityConflict=false;
   r.playerId='';
+  r.nameRegistered=false;
 
-  let matches=dictionaryMatches(r);
+  let evaluation=proposals.get(r.id);
 
-  if(!matches.length)continue;
+  if(!evaluation)continue;
 
-  r.dictionarySuggestions=matches
-   .slice(0,5)
-   .map(m=>m.entry.name);
+  let matches=evaluation.matches;
+
+  r.dictionarySuggestions=unique(
+   matches.slice(0,5).map(m=>m.entry.name)
+  );
+
+  r.dictionaryDetails=matches.slice(0,5).map(m=>({
+   id:m.entry.id,
+   name:m.entry.name,
+   score:m.score,
+   nameDistance:m.nameDistance,
+   avatar:m.avatar,
+   power:m.power,
+   strongOCR:m.strongOCR,
+   autoEligible:m.autoEligible
+  }));
 
   if(matches.some(m=>m.imageSupport)){
    r.avatarSuggestion=true;
    avatarMatches++;
   }
 
-  let exact=matches.filter(m=>m.exact);
-
-  /*
-  画像一致・戦力一致・類似名だけでは
-  プレイヤーを自動確定しない。
-  */
-
-  if(exact.length===1){
-   let e=exact[0].entry;
-
-   let otherStrong=matches.some(m=>
-    m.entry.id!==e.id&&
-    m.imageSupport&&m.power&&m.candidateExact
-   );
-
-   if(otherStrong){
-    r.nameReview=true;
-    continue;
-   }
-
-   proposals.push({row:r,entry:e});
-  }else{
+  if(evaluation.conflict){
    r.nameReview=true;
-  }
- }
+   r.identityConflict=true;
+   dictionaryConflicts++;
 
- for(let p of proposals){
-  let conflicts=proposals.filter(q=>
-   q.entry.id===p.entry.id
-  );
+   log('辞書競合：'+r.name);
 
-  let sameName=data.filter(r=>
-   r!==p.row&&
-   nameKey(r.name)===nameKey(p.entry.name)
-  );
-
-  if(conflicts.length>1||sameName.length){
-   p.row.nameReview=true;
    continue;
   }
 
-  let r=p.row;
+  let best=evaluation.best;
 
-  r.dictionaryMatched=r.name!==p.entry.name;
-  r.name=p.entry.name;
-  r.playerId=p.entry.id;
-  r.nameRegistered=true;
+  if(!best){
+   /*
+    弱い類似候補が存在するだけでは
+    名前要確認を追加しない。
+   */
+   if(matches.some(m=>
+    m.nameImageStrong||
+    m.exact||
+    m.aliasExact
+   )){
+    r.nameReview=true;
+   }
 
-  if(r.dictionaryMatched){
-   log(
-    '辞書補正：'+r.originalName+' → '+r.name
-   );
+   continue;
   }
+
+  let e=best.entry;
+
+  r.dictionaryMatched=r.name!==e.name;
+  r.name=e.name;
+  r.playerId=e.id;
+  r.nameRegistered=true;
+  r.nameReview=false;
+
+  r.nameImageMatched=best.imageConfirmed;
+
+  r.nameConfidence=Math.max(
+   r.nameConfidence,
+   best.imageConfirmed?95:best.exactConfidence
+  );
+
+  if(r.nameImageMatched)nameImageMatches++;
+
+  refreshLow(r);
+
+  log(
+   '辞書確定：'+r.originalName+' → '+r.name+
+   ' / ID '+e.id+
+   ' / 名前画像距離 '+best.nameDistance.toFixed(3)+
+   ' / 戦力 '+(best.power?'一致':'なし')+
+   ' / プロフィール '+best.avatar.toFixed(3)
+  );
  }
 }
 
-/* 要確認処理 */
+/* ==================================================
+ 名前追加OCRの省略・多言語エンジン遅延起動
+================================================== */
+
+async function getNameWorker(baseWorker){
+ if(nameWorker)return nameWorker;
+
+ if(multilingualFailed)return baseWorker;
+
+ if(cancel)return baseWorker;
+
+ let languages=$('nameLanguages').value;
+
+ $('status').textContent=
+  '必要な多言語OCRエンジンを準備中';
+
+ try{
+  nameWorker=await Tesseract.createWorker(languages);
+  multilingualStarts++;
+
+  log('多言語OCR起動：'+languages);
+
+  return nameWorker;
+
+ }catch(e){
+  multilingualFailed=true;
+
+  issues.push('追加言語読み込み失敗：基本OCRを使用');
+
+  log(e.message);
+
+  return baseWorker;
+ }
+}
+
+async function additionalRead(
+ worker,o,mode,psm,family
+){
+ let result=await read(
+  worker,namePatchV26(o.y,mode),'',psm
+ );
+
+ additionalNameOCR++;
+
+ return {
+  ...result,
+  source:
+   `extra:${o.page}:${o.y}:${family}:${mode}:${psm}`,
+  family,
+  page:o.page
+ };
+}
+
+function canSkipSimple(r,result){
+ if(!simpleName(result.name))return false;
+
+ if(result.conflict)return false;
+
+ if(result.review)return false;
+
+ if(result.confidence<95)return false;
+
+ let best=result.ranked[0];
+
+ if(!best)return false;
+
+ if(result.ranked.some(g=>
+  nameKey(g.text)!==nameKey(best.text)&&
+  g.confidence>=85
+ ))return false;
+
+ /*
+  画像の幅に対してOCR文字数が極端に少ない場合は、
+  装飾・特殊文字の脱落を疑い追加解析する。
+ */
+ let features=rowNameImages(r);
+
+ if(!features.length)return false;
+
+ let length=Array.from(result.name).length;
+
+ if(features.some(f=>
+  f.aspect/Math.max(length,1)>1.35
+ ))return false;
+
+ return true;
+}
+
+function applyNameResult(r,result){
+ r.name=result.name;
+ r.nameConfidence=result.confidence;
+ r.nameReview=result.review;
+
+ r.nameCandidates=unique([
+  ...observedNames(r),
+  ...result.candidates
+ ]);
+
+ r.nameRanking=result.ranked;
+
+ refreshLow(r);
+}
+
+function markNameSkip(reason){
+ /*
+  V2.5の標準追加OCRは2回。
+  省略回数はこの標準処理を基準に計上。
+  条件付きの追加3回は推定加算しない。
+ */
+ nameOCRSkipped+=2;
+ nameOCRSkippedRows++;
+
+ if(reason==='dictionary'){
+  dictionaryOCRSkipped++;
+ }else{
+  simpleOCRSkipped++;
+ }
+}
+
+async function enhanceAllNames(baseWorker){
+ let initialProposals=buildDictionaryProposals();
+
+ let loadedPage=-1;
+
+ for(let i=0;i<data.length&&!cancel;i++){
+  let r=data[i];
+
+  $('status').textContent=
+   `名前高精度解析 ${i+1}/${data.length}人`;
+
+  $('bar').value=.79+.20*(i/data.length);
+
+  updateTimer();
+
+  let candidates=collectEvidence(r);
+
+  let initial=chooseNameV26(
+   candidates,r.originalName
+  );
+
+  if(initial.review)initialNameReview++;
+
+  let evaluation=initialProposals.get(r.id);
+
+  /*
+   辞書照合の確証が十分な場合、
+   追加OCRを起動しない。
+   最終ID割り当ては全行の解析後に実施。
+  */
+  if(
+   evaluation?.best&&
+   !evaluation.conflict&&
+   (
+    evaluation.best.imageConfirmed||
+    (
+     evaluation.best.textConfirmed&&
+     !initial.conflict&&
+     !initial.review
+    )
+   )
+  ){
+   applyNameResult(r,initial);
+
+   markNameSkip('dictionary');
+
+   log('名前OCR省略・辞書確証：'+r.name);
+
+   continue;
+  }
+
+  if(
+   !evaluation?.conflict&&
+   canSkipSimple(r,initial)
+  ){
+   applyNameResult(r,initial);
+
+   markNameSkip('simple');
+
+   log(
+    '名前OCR省略・高信頼度：'+r.name+
+    ' / '+r.nameConfidence
+   );
+
+   continue;
+  }
+
+  let observations=r.obs.length>1
+   ?[r.obs[0],r.obs[r.obs.length-1]]
+   :r.obs.slice(0,1);
+
+  for(let o of observations){
+   if(cancel)break;
+   if(!files[o.page])continue;
+
+   if(loadedPage!==o.page||originalURL!==files[o.page].url){
+    await load(files[o.page]);
+    loadedPage=o.page;
+   }
+
+   /*
+    まず既存の基本エンジンで高解像度OCR。
+    この段階で十分なら多言語起動を省略。
+   */
+   let a=await additionalRead(
+    baseWorker,o,0,'7','base-high'
+   );
+
+   candidates.push(a);
+
+   if(cancel)break;
+
+   let b=await additionalRead(
+    baseWorker,o,1,'7','base-high'
+   );
+
+   candidates.push(b);
+
+   let intermediate=chooseNameV26(
+    candidates,r.originalName
+   );
+
+   let difficult=
+    intermediate.review||
+    intermediate.conflict||
+    complexName(r.originalName)||
+    complexName(a.text)||
+    complexName(b.text)||
+    !!evaluation?.conflict;
+
+   if(!difficult)continue;
+
+   let worker=await getNameWorker(baseWorker);
+
+   if(cancel)break;
+
+   let family=worker===baseWorker
+    ?'base-high':'multilingual';
+
+   /*
+    基本エンジンへのフォールバック時は、
+    同じ画像・同じ前処理・同じPSMを再評価しない。
+   */
+   if(worker!==baseWorker){
+    let c=await additionalRead(
+     worker,o,0,'7',family
+    );
+
+    candidates.push(c);
+
+    if(cancel)break;
+
+    let d=await additionalRead(
+     worker,o,1,'7',family
+    );
+
+    candidates.push(d);
+   }
+
+   if(cancel)break;
+
+   let e=await additionalRead(
+    worker,o,2,'7',family
+   );
+
+   candidates.push(e);
+
+   if(cancel)break;
+
+   let f=await additionalRead(
+    baseWorker,o,3,'7','base-high'
+   );
+
+   candidates.push(f);
+
+   if(
+    !cancel&&
+    candidates.every(c=>c.confidence<85)
+   ){
+    let g=await additionalRead(
+     worker,o,0,'13',family
+    );
+
+    candidates.push(g);
+   }
+  }
+
+  r.nameEvidence=candidates;
+
+  if(cancel)break;
+
+  let result=chooseNameV26(
+   candidates,r.originalName
+  );
+
+  applyNameResult(r,result);
+
+  if(result.conflict)highConfidenceConflicts++;
+
+  log(
+   '名前再解析：'+r.originalName+' → '+r.name+
+   ' / 要確認 '+(r.nameReview?'YES':'NO')+
+   ' / 候補：'+
+   result.ranked.map(g=>
+    g.text+
+    '['+g.confidence.toFixed(0)+
+    ',処理'+g.sources.size+
+    ',画像'+g.pages.size+']'
+   ).join(' | ')
+  );
+ }
+
+ namePassComplete=!cancel;
+}
+
+function evaluateBaseNames(){
+ for(let r of data){
+  let result=chooseNameV26(
+   collectEvidence(r),
+   r.originalName
+  );
+
+  /*
+   追加解析OFFの場合は初回OCR名を維持。
+   信頼度と候補競合のみ評価する。
+  */
+  r.nameReview=result.review;
+  r.nameRanking=result.ranked;
+
+  if(result.review)initialNameReview++;
+
+  refreshLow(r);
+ }
+
+ namePassComplete=true;
+}
+
+/* ==================================================
+ 要確認処理
+ 基本重複候補は初回OCR名を利用して維持
+================================================== */
 
 function review(){
  for(let r of data){
@@ -2434,7 +3835,15 @@ function review(){
 
    if(samePage(a,b))continue;
 
-   let ns=sim(a.name,b.name);
+   /*
+    名前補正によって基本重複判定が
+    変化しないよう初回OCR名を使用。
+   */
+   let ns=sim(
+    a.baseName??a.name,
+    b.baseName??b.name
+   );
+
    let power=samePower(a,b);
    let score=sameScore(a,b);
    let visual=distance(a.fp,b.fp);
@@ -2476,6 +3885,8 @@ function review(){
 }
 
 function needs(r){
+ if(r.identityConflict)return true;
+
  if(r.confirmed)return false;
 
  return !r.name||
@@ -2486,6 +3897,20 @@ function needs(r){
   r.low||
   r.orderConflict||
   r.nameReview;
+}
+
+function addStat(root,label,value){
+ let box=document.createElement('div');
+ box.className='stat';
+
+ let small=document.createElement('small');
+ small.textContent=label;
+
+ let strong=document.createElement('strong');
+ strong.textContent=value;
+
+ box.append(small,strong);
+ root.append(box);
 }
 
 function summary(){
@@ -2508,44 +3933,57 @@ function summary(){
  let official=officialParticipants();
  let members=officialMembers();
 
+ let nameReviewCount=data.filter(r=>
+  (r.nameReview&&!r.confirmed)||r.identityConflict
+ ).length;
+
  let stats=[
   ['検出人数',data.length+'人'],
-  ['公式メンバー数',members===null?'不明':members+'人'],
   ['参加者',participants+'人'],
-  ['得点獲得者',positive.length+'人'],
-  ['0ポイント参加',zero.length+'人'],
   ['不参加者',absent.length+'人'],
-  ['検出人数ベース参加率',rate],
-  ['不参加自動入力',auto.length+'人'],
+  ['参加率',rate],
+  ['個人得点合計',total.toLocaleString()],
   ['未認識得点',unknown.length+'人'],
   ['要確認',data.filter(needs).length+'人'],
-  ['名前要確認',data.filter(r=>r.nameReview&&!r.confirmed).length+'人'],
+  ['名前要確認',nameReviewCount+'人']
+ ];
+
+ let details=[
+  ['公式メンバー数',members===null?'不明':members+'人'],
+  ['得点獲得者',positive.length+'人'],
+  ['0ポイント参加',zero.length+'人'],
+  ['不参加自動入力',auto.length+'人'],
+  ['初回名前要確認',initialNameReview+'人'],
   ['名前再解析補正',nameChanges+'人'],
   ['辞書補正',data.filter(r=>r.dictionaryMatched).length+'人'],
   ['辞書照合済み',data.filter(r=>r.playerId).length+'人'],
+  ['名前画像照合',nameImageMatches+'人'],
   ['画像照合候補',avatarMatches+'人'],
+  ['辞書競合',dictionaryConflicts+'人'],
+  ['高信頼OCR競合',highConfidenceConflicts+'人'],
   ['重複統合',merged+'回'],
   ['枠線補完',recoveredRows+'行'],
   ['横線画像認識',visualDashCount+'回'],
-  ['OCR省略',skippedOCR+'回'],
+  ['基本OCR省略',skippedOCR+'回'],
+  ['名前OCR省略',nameOCRSkipped+'回'],
+  ['名前OCR省略人数',nameOCRSkippedRows+'人'],
+  ['単純名による省略',simpleOCRSkipped+'人'],
+  ['辞書確証による省略',dictionaryOCRSkipped+'人'],
+  ['名前追加OCR実行',additionalNameOCR+'回'],
+  ['多言語エンジン起動',multilingualStarts+'回'],
   ['画像間重複未確認',pageGaps+'箇所'],
-  ['個人得点合計',total.toLocaleString()]
+  ['基本集計保護',regressionProtected?'確認済み':'未確認']
  ];
 
  $('stats').replaceChildren();
+ $('diagnosticStats').replaceChildren();
 
  for(let [label,value] of stats){
-  let box=document.createElement('div');
-  box.className='stat';
+  addStat($('stats'),label,value);
+ }
 
-  let small=document.createElement('small');
-  small.textContent=label;
-
-  let strong=document.createElement('strong');
-  strong.textContent=value;
-
-  box.append(small,strong);
-  $('stats').append(box);
+ for(let [label,value] of details){
+  addStat($('diagnosticStats'),label,value);
  }
 
  let m=[...issues];
@@ -2607,13 +4045,45 @@ function summary(){
   m.push('未認識得点：'+unknown.length+'人');
  }
 
+ if(data.some(r=>r.identityConflict)){
+  m.push('プレイヤーID競合あり');
+ }
+
  $('warning').textContent=unique(m).join(' / ');
 }
 
-/* 元画像・名前候補確認 */
+/* ==================================================
+ 元画像・名前候補確認
+================================================== */
+
+function resetIdentity(r){
+ r.dictionaryMatched=false;
+ r.playerId='';
+ r.nameRegistered=false;
+ r.nameImageMatched=false;
+ r.identityConflict=false;
+}
+
+function manualName(r,value){
+ r.name=rawName(value);
+ r.baseName=r.name;
+
+ r.names=unique([
+  ...r.names,r.name
+ ]);
+
+ r.nameConfidence=100;
+ r.nameReview=!r.name;
+ r.confirmed=false;
+
+ resetIdentity(r);
+ refreshLow(r);
+}
 
 async function preview(r){
  if(busy)return;
+
+ let token=++previewToken;
 
  $('previewContent').replaceChildren();
  $('preview').hidden=false;
@@ -2624,7 +4094,10 @@ async function preview(r){
  $('previewContent').append(title);
 
  let original=document.createElement('p');
- original.textContent='初回OCR：'+(r.originalName||'不明');
+
+ original.textContent=
+  '初回OCR：'+(r.originalName||'不明')+
+  ' / ID：'+(r.playerId||'未確定');
 
  $('previewContent').append(original);
 
@@ -2640,25 +4113,70 @@ async function preview(r){
  save.textContent='この名前に修正';
 
  save.onclick=()=>{
-  r.name=rawName(edit.value);
-  r.nameConfidence=100;
-  r.nameReview=false;
-  r.dictionaryMatched=false;
-  r.playerId='';
-  r.nameRegistered=false;
-  r.confirmed=false;
-
-  r.low=
-   r.powerConfidence<75||
-   (!r.auto&&r.points!=='--'&&r.scoreConfidence<75);
+  manualName(r,edit.value);
 
   review();
   render();
 
   $('preview').hidden=true;
+  previewToken++;
  };
 
- $('previewContent').append(edit,save);
+ let saveRegister=document.createElement('button');
+
+ saveRegister.textContent='修正して正式名称登録';
+
+ saveRegister.onclick=()=>{
+  if(!rawName(edit.value))return;
+
+  if(!confirm(
+   '「'+rawName(edit.value)+'」を正式名称として登録しますか？'
+  ))return;
+
+  manualName(r,edit.value);
+
+  if(registerName(r)){
+   persistDictionary();
+   review();
+   render();
+
+   $('preview').hidden=true;
+   previewToken++;
+  }
+ };
+
+ let newOwner=document.createElement('button');
+
+ newOwner.textContent='新規ID・所有者変更';
+
+ newOwner.onclick=()=>{
+  if(!rawName(edit.value))return;
+
+  if(!confirm(
+   '既存プレイヤーとは別の新しいIDを作成しますか？\n'+
+   '旧所有者の辞書・戦力履歴は維持されます。'
+  ))return;
+
+  manualName(r,edit.value);
+
+  if(registerName(r,true)){
+   persistDictionary();
+   review();
+   render();
+
+   $('preview').hidden=true;
+   previewToken++;
+  }
+ };
+
+ $('previewContent').append(
+  edit,save,saveRegister,newOwner
+ );
+
+ let candidateTitle=document.createElement('p');
+ candidateTitle.textContent='名前候補';
+
+ $('previewContent').append(candidateTitle);
 
  let candidates=unique([
   ...(r.nameCandidates||[]),
@@ -2668,44 +4186,88 @@ async function preview(r){
  for(let n of candidates){
   let b=document.createElement('button');
 
-  b.textContent=n;
+  let ranked=r.nameRanking?.find(g=>
+   nameKey(g.text)===nameKey(n)
+  );
+
+  b.textContent=n+
+   (ranked?' ['+ranked.confidence.toFixed(0)+'%]':'');
+
   b.onclick=()=>{edit.value=n};
 
   $('previewContent').append(b);
  }
 
- for(let o of r.obs){
-  if(!files[o.page])continue;
+ if(r.dictionaryDetails?.length){
+  let details=document.createElement('details');
 
-  await load(files[o.page]);
+  let heading=document.createElement('summary');
+  heading.textContent='辞書照合の詳細';
 
-  let label=document.createElement('p');
+  let pre=document.createElement('pre');
 
-  label.textContent=
-   '画像 '+(o.page+1)+
-   (o.auto?' / 自動入力':'');
+  pre.textContent=r.dictionaryDetails.map(d=>
+   d.name+
+   '\nID：'+d.id+
+   '\n名前画像類似度：'+
+    ((1-d.nameDistance)*100).toFixed(1)+'%'+
+   '\nプロフィール画像類似度：'+
+    ((1-d.avatar)*100).toFixed(1)+'%'+
+   '\n戦力裏付け：'+(d.power?'あり':'なし')+
+   '\nOCR裏付け：'+(d.strongOCR?'あり':'なし')
+  ).join('\n\n');
 
-  let im=document.createElement('img');
+  details.append(heading,pre);
+  $('previewContent').append(details);
+ }
 
-  im.src=originalPatch(
-   100,o.y,800,126,2
-  ).toDataURL('image/png');
+ try{
+  for(let o of r.obs){
+   if(token!==previewToken)break;
+   if(!files[o.page])continue;
 
-  let nameImage=document.createElement('img');
+   await load(files[o.page]);
 
-  nameImage.src=originalPatch(
-   238,o.y+15,405,49,4
-  ).toDataURL('image/png');
+   if(token!==previewToken)break;
 
-  $('previewContent').append(
-   label,im,nameImage
-  );
+   let label=document.createElement('p');
+
+   label.textContent=
+    '画像 '+(o.page+1)+
+    (o.auto?' / 自動入力':'')+
+    (o.nameImage?' / 名前画像特徴取得済み':'');
+
+   let im=document.createElement('img');
+
+   im.src=originalPatch(
+    100,o.y,800,126,2
+   ).toDataURL('image/png');
+
+   let nameImage=document.createElement('img');
+
+   nameImage.className='nameImage';
+
+   nameImage.src=nameSource(
+    o.y,4
+   ).toDataURL('image/png');
+
+   $('previewContent').append(
+    label,im,nameImage
+   );
+  }
+ }catch(e){
+  log('元画像表示エラー：'+e.message);
  }
 }
 
 $('closePreview').onclick=()=>{
+ previewToken++;
  $('preview').hidden=true;
 };
+
+/* ==================================================
+ 一覧表示
+================================================== */
 
 function render(){
  let body=$('rows');
@@ -2713,6 +4275,14 @@ function render(){
 
  data.forEach((r,i)=>{
   if($('onlyReview').checked&&!needs(r))return;
+
+  if(
+   $('onlyNameReview').checked&&
+   !(
+    (r.nameReview&&!r.confirmed)||
+    r.identityConflict
+   )
+  )return;
 
   let tr=document.createElement('tr');
 
@@ -2751,30 +4321,23 @@ function render(){
     inp.autocorrect='off';
     inp.autocapitalize='off';
     inp.spellcheck=false;
+   }else{
+    inp.inputMode='text';
    }
 
    inp.onchange=()=>{
-    r[k]=k==='name'
-     ?rawName(inp.value)
-     :k==='power'
-     ?num(inp.value)
-     :point(inp.value);
-
     if(k==='name'){
-     r.names=unique([...r.names,r.name]);
-     r.nameConfidence=100;
-     r.nameReview=false;
-     r.dictionaryMatched=false;
-     r.playerId='';
-     r.nameRegistered=false;
+     manualName(r,inp.value);
     }
 
     if(k==='power'){
+     r.power=num(inp.value);
      r.powers=[r.power];
      r.powerConfidence=100;
     }
 
     if(k==='points'){
+     r.points=point(inp.value);
      r.scores=[r.points];
      r.scoreCandidates=[r.points];
      r.scoreConfidence=100;
@@ -2785,10 +4348,7 @@ function render(){
 
     r.confirmed=false;
 
-    r.low=
-     r.nameConfidence<75||
-     r.powerConfidence<75||
-     (r.points!=='--'&&r.scoreConfidence<75);
+    refreshLow(r);
 
     review();
     render();
@@ -2803,9 +4363,11 @@ function render(){
    r.auto?'AUTO':'',
    r.visualDash?'画像判定--':'',
    r.dictionaryMatched?'DICT':'',
+   r.nameImageMatched?'NAME IMG':'',
    r.nameRegistered?'辞書登録名':'',
    r.confirmed?'確認済み':'',
    r.avatarSuggestion?'画像照合候補':'',
+   r.identityConflict?'ID競合':'',
    r.nameReview&&!r.confirmed
     ?'名前要確認':'',
    r.dictionarySuggestions?.length&&!r.confirmed
@@ -2828,7 +4390,7 @@ function render(){
 
   let view=document.createElement('button');
 
-  view.textContent='画像・名前候補';
+  view.textContent='画像・候補';
   view.disabled=busy||!r.obs.length;
   view.onclick=()=>preview(r);
 
@@ -2843,6 +4405,14 @@ function render(){
    if(!r.name||r.power===null||r.points===null){
     alert('名前・戦力・得点を確認してください');
     return;
+   }
+
+   if(r.identityConflict){
+    if(!confirm(
+     '辞書のプレイヤーIDを確定せず、表示名を確認済みにしますか？'
+    ))return;
+
+    resetIdentity(r);
    }
 
    r.confirmed=true;
@@ -2897,6 +4467,7 @@ function render(){
 }
 
 $('onlyReview').onchange=render;
+$('onlyNameReview').onchange=render;
 
 $('merge').onclick=()=>{
  if(busy)return;
@@ -2923,9 +4494,9 @@ $('merge').onclick=()=>{
   data=data.filter(a=>a.id!==r.id);
  }
 
- first.playerId='';
- first.nameRegistered=false;
- first.dictionaryMatched=false;
+ resetIdentity(first);
+
+ first.baseName=first.name;
  first.nameReview=true;
 
  selected.clear();
@@ -2941,7 +4512,10 @@ $('add').onclick=()=>{
   id:++sequence,
   name:'',
   originalName:'',
+  baseName:'',
   nameCandidates:[],
+  nameEvidence:[],
+  nameRanking:[],
   power:null,
   points:null,
   obs:[],
@@ -2963,6 +4537,8 @@ $('add').onclick=()=>{
   dictionaryMatched:false,
   dictionarySuggestions:[],
   avatarSuggestion:false,
+  nameImageMatched:false,
+  identityConflict:false,
   playerId:'',
   nameRegistered:false
  });
@@ -2991,6 +4567,8 @@ function setBusy(value){
   $(id).disabled=value;
  }
 
+ $('stop').disabled=!value;
+
  for(let k in fields)$(k).disabled=value;
 
  thumbnails();
@@ -2998,10 +4576,141 @@ function setBusy(value){
  render();
 }
 
-/* 解析開始 */
+/* ==================================================
+ 基本集計保護
+================================================== */
+
+function captureAggregate(){
+ return {
+  count:data.length,
+  participants:data.filter(r=>
+   typeof r.points==='number'
+  ).length,
+  positive:data.filter(r=>
+   typeof r.points==='number'&&r.points>0
+  ).length,
+  zero:data.filter(r=>r.points===0).length,
+  absent:data.filter(r=>r.points==='--').length,
+  unknown:data.filter(r=>r.points===null).length,
+  total:data.reduce((s,r)=>
+   s+(typeof r.points==='number'?r.points:0),0
+  ),
+  merged,
+  rows:data.map(r=>({
+   id:r.id,
+   power:r.power,
+   points:r.points,
+   auto:r.auto,
+   conflict:r.conflict,
+   scores:[...r.scores],
+   scoreCandidates:[...r.scoreCandidates],
+   powerConfidence:r.powerConfidence,
+   scoreConfidence:r.scoreConfidence
+  }))
+ };
+}
+
+function verifyAggregate(snapshot){
+ if(data.length!==snapshot.rows.length){
+  throw new Error('基本集計の人数に変化が発生しました');
+ }
+
+ for(let i=0;i<data.length;i++){
+  let r=data[i];
+  let saved=snapshot.rows[i];
+
+  if(r.id!==saved.id){
+   throw new Error('基本集計の行順に変化が発生しました');
+  }
+
+  if(
+   r.power!==saved.power||
+   r.points!==saved.points||
+   r.auto!==saved.auto||
+   r.conflict!==saved.conflict||
+   r.powerConfidence!==saved.powerConfidence||
+   r.scoreConfidence!==saved.scoreConfidence||
+   JSON.stringify(r.scores)!==JSON.stringify(saved.scores)||
+   JSON.stringify(r.scoreCandidates)!==
+    JSON.stringify(saved.scoreCandidates)
+  ){
+   r.power=saved.power;
+   r.points=saved.points;
+   r.auto=saved.auto;
+   r.conflict=saved.conflict;
+   r.scores=[...saved.scores];
+   r.scoreCandidates=[...saved.scoreCandidates];
+   r.powerConfidence=saved.powerConfidence;
+   r.scoreConfidence=saved.scoreConfidence;
+
+   refreshLow(r);
+
+   issues.push('基本集計値を保護・復元しました');
+  }
+ }
+
+ let after=captureAggregate();
+
+ for(let k of [
+  'count','participants','positive','zero',
+  'absent','unknown','total','merged'
+ ]){
+  if(snapshot[k]!==after[k]){
+   throw new Error('基本集計保護エラー：'+k);
+  }
+ }
+
+ regressionProtected=true;
+
+ log(
+  '基本集計保護確認：'+
+  '人数 '+after.count+
+  ' / 参加者 '+after.participants+
+  ' / 得点獲得者 '+after.positive+
+  ' / 0ポイント '+after.zero+
+  ' / 不参加 '+after.absent+
+  ' / 未認識 '+after.unknown+
+  ' / 合計 '+after.total+
+  ' / 統合 '+after.merged
+ );
+}
+
+function verifyPlayerIds(){
+ let groups=new Map();
+
+ for(let r of data){
+  if(!r.playerId)continue;
+
+  if(!groups.has(r.playerId)){
+   groups.set(r.playerId,[]);
+  }
+
+  groups.get(r.playerId).push(r);
+ }
+
+ for(let [id,rows] of groups){
+  if(rows.length<2)continue;
+
+  for(let r of rows){
+   resetIdentity(r);
+
+   r.nameReview=true;
+   r.identityConflict=true;
+  }
+
+  issues.push('プレイヤーID重複を検出・解除：'+id);
+ }
+}
+
+/* ==================================================
+ 解析開始
+================================================== */
 
 $('start').onclick=async()=>{
  if(busy||!files.length)return;
+
+ previewToken++;
+ $('preview').hidden=true;
 
  reset();
 
@@ -3013,6 +4722,7 @@ $('start').onclick=async()=>{
 
  let w;
  let baseComplete=false;
+ let snapshot=null;
 
  try{
   $('status').textContent='OCR準備中';
@@ -3038,17 +4748,14 @@ $('start').onclick=async()=>{
 
     if(!ok){
      previousPage=[];
-     $('bar').value=(i+1)/files.length;
+     $('bar').value=(i+1)/files.length*.75;
      continue;
     }
    }
 
    await parse(w,i);
 
-   $('bar').value=
-    $('enhanceNames').checked
-     ?(i+1)/files.length*.75
-     :(i+1)/files.length;
+   $('bar').value=(i+1)/files.length*.75;
 
    review();
    render();
@@ -3056,72 +4763,63 @@ $('start').onclick=async()=>{
 
   if(!cancel){
    finalizeAbsent();
+
+   for(let r of data){
+    r.originalName=r.name;
+    r.baseName=r.name;
+   }
+
    review();
 
    baseComplete=true;
 
-   for(let r of data){
-    r.originalName=r.name;
-   }
-
    /*
-   名前追加解析の前に集計結果を保護する。
-   名前処理で人数・戦力・得点を変更しない。
+    名前画像抽出・追加OCR・辞書照合の前に
+    V2.5方式の基本集計結果を保存する。
    */
+   snapshot=captureAggregate();
 
-   let snapshot=data.map(r=>({
-    id:r.id,
-    power:r.power,
-    points:r.points,
-    auto:r.auto
-   }));
+   log(
+    '基本集計確定：'+
+    snapshot.count+'人 / 参加 '+snapshot.participants+
+    ' / 不参加 '+snapshot.absent+
+    ' / 得点 '+snapshot.total
+   );
 
-   if($('enhanceNames').checked){
-    try{
-     await enhanceAllNames(w);
-    }catch(e){
-     issues.push(
-      '名前追加解析が途中で終了：'+e.message
-     );
+   try{
+    await collectNameImages();
 
-     log(e.stack||e.message);
-    }
-   }else{
-    namePassComplete=true;
-   }
-
-   if(!cancel){
-    applyDictionary();
-   }else{
-    issues.push('名前追加解析を停止しました');
-   }
-
-   if(data.length!==snapshot.length){
-    throw new Error('基本集計の人数に変化が発生しました');
-   }
-
-   for(let i=0;i<data.length;i++){
-    let r=data[i];
-    let saved=snapshot[i];
-
-    if(r.id!==saved.id){
-     throw new Error('基本集計の行順に変化が発生しました');
+    if(!cancel){
+     if($('enhanceNames').checked){
+      await enhanceAllNames(w);
+     }else{
+      evaluateBaseNames();
+     }
     }
 
-    if(
-     r.power!==saved.power||
-     r.points!==saved.points||
-     r.auto!==saved.auto
-    ){
-     r.power=saved.power;
-     r.points=saved.points;
-     r.auto=saved.auto;
+    if(!cancel){
+     nameChanges=data.filter(r=>
+      r.name!==r.originalName
+     ).length;
 
-     issues.push('基本集計値を保護・復元しました');
+     applyDictionary();
+     verifyPlayerIds();
+
+    }else{
+     issues.push('名前追加解析を停止しました');
     }
+
+   }catch(e){
+    issues.push(
+     '名前追加解析が途中で終了：'+e.message
+    );
+
+    log(e.stack||e.message);
+
+    namePassComplete=false;
    }
 
-   log('基本集計保護確認：人数・戦力・得点');
+   verifyAggregate(snapshot);
 
    complete=true;
    review();
@@ -3177,7 +4875,9 @@ $('stop').onclick=()=>{
  $('status').textContent='停止処理中';
 };
 
-/* CSV・表出力：従来の13列を維持 */
+/* ==================================================
+ CSV・表出力：従来の13列を維持
+================================================== */
 
 function matrix(){
  return [
@@ -3280,7 +4980,14 @@ function safeCell(x){
 $('csv').onclick=()=>{
  if(!exportOK())return;
 
- let s=matrix().map(r=>
+ let rows=matrix();
+
+ if(rows.some(r=>r.length!==13)){
+  alert('CSV列数エラー');
+  return;
+ }
+
+ let s=rows.map(r=>
   r.map(x=>
    '"'+safeCell(x).replaceAll('"','""')+'"'
   ).join(',')
@@ -3289,7 +4996,7 @@ $('csv').onclick=()=>{
  downloadFile(
   '\ufeff'+s,
   'text/csv;charset=utf-8',
-  'aoz-event-v25.csv'
+  'aoz-event-v26.csv'
  );
 };
 
@@ -3309,6 +5016,8 @@ $('copy').onclick=async()=>{
   alert('コピーできませんでした');
  }
 };
+
+/* 初期化 */
 
 loadDictionary();
 renderDictionary();
