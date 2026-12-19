@@ -14,5 +14,7 @@ function show(report){
  $('portalStatus').textContent=report.scope+' · '+report.generatedAt;
 }
 $('portalFile').onchange=async()=>{try{show(JSON.parse(await $('portalFile').files[0].text()))}catch(e){$('portalStatus').textContent=e.message}};
-fetch('public-report.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(show).catch(()=>{$('portalStatus').textContent='No published report. Open a shared JSON report.'});
+function refreshCloud(){return fetch('public-report.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(show).catch(()=>{$('portalStatus').textContent='No published report. Open a shared JSON report.'});}
+refreshCloud();
+document.getElementById('portalRefresh').onclick=refreshCloud;
 })();
