@@ -169,6 +169,7 @@ DICT：辞書補正 / NAME IMG：名前画像一致
 <section data-localize><h2>5. イベント履歴</h2><p>端末内に解析結果を保存します。定期的にバックアップしてください。</p><label>Nation <input id="historyNation" value="385"></label> <label>同盟 <input id="historyAlliance" value="ROX"></label><div class="toolbar"><button id="saveEvent">解析結果を保存</button><button id="selectPublicProfiles">公開対象者を選択</button><div id="publicProfiles"></div><label>GitHub token (保存しません) <input id="cloudToken" type="password" autocomplete="off"></label><button id="cloudPublish">クラウド公開（開発用）</button><p id="cloudStatus" role="status"></p><button id="publishReport">公開用集計JSON</button><a href="member.html">Member Portal</a><button id="historyBackup">履歴JSONバックアップ</button></div><input id="historyFilter" placeholder="イベント・日付・同盟で検索"><p id="historyNotice" role="status" style="color:#86efac"></p><p id="historyStatus" role="status"></p><div id="historyList"></div></section>
 <section data-localize><h2>6. 統計ダッシュボード</h2><p>参加率は参加÷（参加＋不参加）。不明は分母から除外し、ID未確定者は個人集計から除外します。未掲載者を不参加とはみなしません。</p><div class="toolbar"><label>Nation 同盟 <input id="dashScope" value="385 ROX"></label><label>イベント <select id="dashType"><option value="">すべて</option><option>Polar</option><option>Frenzy</option><option>頂上戦争</option><option>鉄血のバトルフィールド</option><option>Wasteland</option><option>DOD</option><option>Void</option><option>グローバル覇権の争い</option></select></label><label>開始 <input type="date" id="dashFrom"></label><label>終了 <input type="date" id="dashTo"></label><label><input type="checkbox" id="dashDraft">要確認イベントを含む</label><label>並び順 <select id="dashSort"><option value="rate">参加率</option><option value="count">参加回数</option><option value="power">戦力</option></select></label><button id="dashRefresh">更新</button></div><div id="dashResults"></div></section>
 <section data-localize><h2>7. ROX Challenge / Hall of Fame</h2><p>参加すること自体を評価します。確定イベントのみ使用し、ID未確定者は個人実績から除外します。</p><div class="toolbar"><label>Nation 同盟 <input id="motScope" value="385 ROX"></label><label>対象月 <input type="month" id="motMonth"></label><label>目標参加率 (%) <input type="number" id="motTarget" min="1" max="100" value="60"></label><button id="motRefresh">更新</button><button id="motShare">成果画像 PNG</button></div><div id="motResults"></div></section>
+<section><h2>8. メンバーマスター / Member Master</h2><p>公開表示名はOCR辞書・過去のイベント・XPとは独立して管理します。</p><input id="memberMasterFilter" placeholder="名前で検索"><button id="memberMasterRefresh">更新</button><p id="memberMasterStatus" role="status"></p><div id="memberMasterList"></div></section>
 <script src="js/analyzer.js"></script>
 <script src="js/database.js"></script>
 <script src="js/events.js"></script>
@@ -177,6 +178,7 @@ DICT：辞書補正 / NAME IMG：名前画像一致
 <script src="js/motivation.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/cloud.js"></script>
+<script src="js/members.js"></script>
 <script src="js/publish.js"></script>
 </body>
 </html>
