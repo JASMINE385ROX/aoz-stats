@@ -28,5 +28,9 @@ const AAMDB=(()=>{
   }
  });
  const setDisplayName=(id,displayName)=>transaction(['players'],'readwrite',tx=>{const store=tx.objectStore('players'),q=store.get(id);q.onsuccess=()=>{const old=q.result||{id,names:[],firstSeen:'',lastSeen:''};store.put({...old,displayName})}});
- return {all,get,remove,saveEvent,setDisplayName};
+ const updateMember=(id,fields)=>transaction(['players'],'readwrite',tx=>{const store=tx.objectStore('players'),q=store.get(id);q.onsuccess=()=>{const old=q.result||{id,names:[],firstSeen:'',lastSeen:''};store.put({...old,...fields,id})}});
+ const restore=payload=>transaction(['events','players','cities'],'readwrite',tx=>{for(const key of ['events','players','cities']){const store=tx.objectStore(key);store.clear();for(const record of payload[key])store.add(record)}});
+ const updateMembers=records=>transaction(['players'],'readwrite',tx=>{const store=tx.objectStore('players');for(const {id,...fields} of records){const q=store.get(id);q.onsuccess=()=>store.put({...q.result,...fields,id})}});
+ const saveCity=city=>transaction(['cities'],'readwrite',tx=>tx.objectStore('cities').put(city));
+ return {all,get,remove,saveEvent,setDisplayName,updateMember,updateMembers,saveCity,restore};
 })();
