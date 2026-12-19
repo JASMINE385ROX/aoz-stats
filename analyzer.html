@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AOZ Analyzer V4.4</title>
+<title>AOZ Analyzer V4.5</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <style>
 body{background:#101827;color:#eef4ff;font:16px system-ui;margin:16px}
@@ -14,7 +14,7 @@ button:disabled{opacity:.5}
 input{background:#111827;color:white;border:1px solid #64748b;padding:8px;max-width:100%;box-sizing:border-box}
 video{width:220px;max-width:100%}
 table{width:100%;border-collapse:collapse}
-td,th{padding:5px;border-bottom:1px solid #475569}
+td,th{padding:6px;border-bottom:1px solid #475569}
 td input{width:100%}
 progress{width:100%}
 small{color:#a5b4c8}
@@ -25,7 +25,7 @@ pre{white-space:pre-wrap;max-height:240px;overflow:auto}
 </head>
 <body>
 
-<h1>AOZ Analyzer V4.4</h1>
+<h1>AOZ Analyzer V4.5</h1>
 
 <section>
 <h2>1. 動画を選択</h2>
@@ -38,9 +38,9 @@ pre{white-space:pre-wrap;max-height:240px;overflow:auto}
 </section>
 
 <section>
-<h2>2. イベント情報（自動認識）</h2>
+<h2>2. イベント情報</h2>
 <div id="meta"></div>
-<small>未認識の項目は空欄になります。</small>
+<small>動画から自動認識します。</small>
 </section>
 
 <section>
@@ -49,6 +49,7 @@ pre{white-space:pre-wrap;max-height:240px;overflow:auto}
 <p id="summary"></p>
 <p id="warning" class="warn"></p>
 <p id="recovery" class="good"></p>
+
 <div style="overflow:auto">
 <table>
 <thead>
@@ -63,6 +64,7 @@ pre{white-space:pre-wrap;max-height:240px;overflow:auto}
 <tbody id="rows"></tbody>
 </table>
 </div>
+
 <button id="add">行を追加</button>
 <button id="csv">CSV保存</button>
 <button id="copy">表をコピー</button>
@@ -85,11 +87,11 @@ let data=[];
 let cancel=false;
 let busy=false;
 let url;
-let autoAbsent=0;
+let merged=0;
 let recovered=0;
-let boundaryTime=null;
-let boundaryY=null;
-let warnings=[];
+let autoAbsent=0;
+let boundary=null;
+let frames=[];
 
 const fields={
  event:'イベント',
@@ -140,6 +142,7 @@ function waitEvent(el,name,ms=15000){
 
 async function seek(t){
  v.pause();
+ t=Math.max(0,Math.min(t,v.duration-.03));
 
  if(Math.abs(v.currentTime-t)>.015||v.seeking){
  const p=waitEvent(v,'seeked');
@@ -157,9 +160,7 @@ async function seek(t){
  ctx.drawImage(v,0,0);
 }
 
-// 白文字と緑文字を抽出
 function crop(x,y,w,h,scale=2,mode=0){
-
  let c=document.createElement('canvas');
 
  c.width=Math.max(1,Math.round(canvas.width*w*scale));
@@ -168,16 +169,13 @@ function crop(x,y,w,h,scale=2,mode=0){
  let g=c.getContext('2d');
 
  g.drawImage(canvas,
- canvas.width*x,
- canvas.height*y,
- canvas.width*w,
- canvas.height*h,
+ canvas.width*x,canvas.height*y,
+ canvas.width*w,canvas.height*h,
  0,0,c.width,c.height);
 
  let im=g.getImageData(0,0,c.width,c.height);
 
  for(let i=0;i<im.data.length;i+=4){
-
  let r=im.data[i];
  let green=im.data[i+1];
  let b=im.data[i+2];
@@ -185,19 +183,13 @@ function crop(x,y,w,h,scale=2,mode=0){
  let light=r*.299+green*.587+b*.114;
 
  let isGreen=
- green>85&&
- green>r*1.20&&
- green>b*1.15;
+ green>85&&green>r*1.2&&green>b*1.15;
 
- let threshold=mode===1?105:145;
+ let threshold=mode===1?110:145;
 
  let ink=light>threshold||isGreen;
 
- let out=ink?0:255;
-
- im.data[i]=out;
- im.data[i+1]=out;
- im.data[i+2]=out;
+ im.data[i]=im.data[i+1]=im.data[i+2]=ink?0:255;
  }
 
  g.putImageData(im,0,0);
@@ -205,18 +197,16 @@ function crop(x,y,w,h,scale=2,mode=0){
 }
 
 function number(s){
-
- let t=String(s).trim().replace(/[,.\s]/g,'');
+ let t=String(s).normalize('NFKC')
+ .trim().replace(/[,.\s]/g,'');
 
  if(!/^\d+$/.test(t))return null;
 
  let n=Number(t);
-
  return Number.isSafeInteger(n)?n:null;
 }
 
 function point(s){
-
  s=String(s).trim();
 
  if(s&&/^[-—–−ー_\s]+$/.test(s)){
@@ -227,81 +217,196 @@ function point(s){
 }
 
 function norm(s){
-
- return String(s)
- .normalize('NFKC')
+ return String(s).normalize('NFKC')
  .toLowerCase()
  .replace(/[^\p{L}\p{N}]/gu,'');
 }
 
-// 戦力だけで同一人物と判定しない
+function similarity(a,b){
+ a=norm(a);
+ b=norm(b);
+
+ if(!a||!b)return 0;
+ if(a===b)return 1;
+
+ let d=Array.from(
+ {length:a.length+1},
+ (_,i)=>[i]
+ );
+
+ for(let j=1;j<=b.length;j++){
+ d[0][j]=j;
+ }
+
+ for(let i=1;i<=a.length;i++){
+ for(let j=1;j<=b.length;j++){
+ d[i][j]=Math.min(
+ d[i-1][j]+1,
+ d[i][j-1]+1,
+ d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)
+ );
+ }
+ }
+
+ return 1-d[a.length][b.length]/
+ Math.max(a.length,b.length);
+}
+
+function sameScore(a,b){
+ return a!==null&&b!==null&&a===b;
+}
+
+function compatibleScore(a,b){
+ return a===null||b===null||a===b;
+}
+
+// 同じ動画内でのみ重複照合
+function isDuplicate(a,b){
+
+ let sim=similarity(a.name,b.name);
+
+ let powerMatch=
+ a.power!==null&&
+ b.power!==null&&
+ a.power===b.power;
+
+ let nearby=Math.abs(a.time-b.time)<=3;
+
+ let samePosition=
+ Math.abs(a.time-b.time)<.15&&
+ Math.abs(a.y-b.y)<.025;
+
+ if(norm(a.name)&&norm(a.name)===norm(b.name)){
+ return true;
+ }
+
+ if(!compatibleScore(a.points,b.points)){
+ return false;
+ }
+
+ if(samePosition&&powerMatch){
+ return true;
+ }
+
+ if(powerMatch&&nearby&&sim>=.35){
+ return true;
+ }
+
+ if(powerMatch&&sim>=.65){
+ return true;
+ }
+
+ if(powerMatch&&nearby&&
+ typeof a.points==='number'&&
+ sameScore(a.points,b.points)){
+ return true;
+ }
+
+ return false;
+}
+
+function vote(values){
+ if(!values.length)return null;
+
+ let m=new Map();
+
+ for(let x of values){
+ m.set(x,(m.get(x)||0)+1);
+ }
+
+ return [...m.entries()]
+ .sort((a,b)=>b[1]-a[1])[0][0];
+}
+
+function bestName(names){
+ let counts=new Map();
+
+ for(let n of names){
+ counts.set(n,(counts.get(n)||0)+1);
+ }
+
+ return [...counts.entries()]
+ .sort((a,b)=>
+ b[1]-a[1]||
+ norm(b[0]).length-norm(a[0]).length
+ )[0][0];
+}
+
+function mergeRow(a,b){
+
+ a.names.push(...b.names);
+ a.powers.push(...b.powers);
+ a.scores.push(...b.scores);
+
+ a.name=bestName(a.names);
+ a.power=vote(a.powers);
+
+ let distinct=[...new Set(a.scores)];
+
+ a.points=vote(a.scores);
+ a.conflict=distinct.length>1;
+
+ if(b.time<a.time||
+ (b.time===a.time&&b.y<a.y)){
+ a.time=b.time;
+ a.y=b.y;
+ }
+
+ merged++;
+
+ $('log').textContent+=
+ `重複統合: ${b.name} → ${a.name}\n`;
+}
+
 function addRow(n,p,s,t,y){
 
  n=String(n).trim();
 
  if(!n||!norm(n))return false;
 
- let key=norm(n);
-
- let found=data.find(r=>
- norm(r.name)===key
- );
-
- if(found){
-
- if(found.power===null&&p!==null){
- found.power=p;
- }
-
- if(p!==null){
-
- found.powers=found.powers||[];
-
- found.powers.push(p);
-
- let counts={};
-
- for(let a of found.powers){
- counts[a]=(counts[a]||0)+1;
- }
-
- found.power=Number(
- Object.keys(counts).sort(
- (a,b)=>counts[b]-counts[a]
- )[0]
- );
- }
-
- if(s!==null){
-
- if(found.points===null){
- found.points=s;
- }
-
- else if(found.points!==s){
- found.conflict=true;
- }
- }
-
- return false;
- }
-
- data.push({
+ let row={
  name:n,
+ names:[n],
  power:p,
  powers:p===null?[]:[p],
  points:s,
+ scores:s===null?[]:[s],
  conflict:false,
  time:t,
  y:y,
  inferred:false
- });
+ };
 
+ let found=data.find(r=>isDuplicate(r,row));
+
+ if(found){
+ mergeRow(found,row);
+ return false;
+ }
+
+ data.push(row);
  return true;
 }
 
-function lines(d){
+function deduplicate(){
 
+ let result=[];
+
+ for(let r of data){
+
+ let found=result.find(a=>isDuplicate(a,r));
+
+ if(found){
+ mergeRow(found,r);
+ }else{
+ result.push(r);
+ }
+ }
+
+ data=result;
+}
+
+function lines(d){
  return (d.lines||[]).map(l=>({
  text:l.text.trim(),
  y:(l.bbox.y0+l.bbox.y1)/2
@@ -312,12 +417,11 @@ function lines(d){
 
 function rememberBoundary(t,y){
 
- if(boundaryTime===null||
- t<boundaryTime||
- (t===boundaryTime&&y<boundaryY)){
+ if(!boundary||
+ t<boundary.time||
+ (t===boundary.time&&y<boundary.y)){
 
- boundaryTime=t;
- boundaryY=y;
+ boundary={time:t,y:y};
  }
 }
 
@@ -325,6 +429,14 @@ function parseFrame(left,right,t){
 
  let L=lines(left.data);
  let R=lines(right.data);
+
+ for(let q of R){
+ if(point(q.text)==='--'){
+ rememberBoundary(
+ t,.22+q.y/(canvas.height*2)
+ );
+ }
+ }
 
  for(let i=1;i<L.length;i++){
 
@@ -350,19 +462,12 @@ function parseFrame(left,right,t){
  Math.abs(a.y-center)-Math.abs(b.y-center)
  );
 
- let s=null;
-
- if(candidates.length){
- s=point(candidates[0].text);
- }
+ let s=candidates.length?
+ point(candidates[0].text):null;
 
  let y=.22+center/(canvas.height*2);
 
  addRow(n.text,power,s,t,y);
-
- if(s==='--'){
- rememberBoundary(t,y);
- }
  }
 }
 
@@ -379,11 +484,9 @@ async function header(w){
  if(/極地|遠征|Polar/i.test(text)){
  $('event').value='Polar';
  }
-
  else if(/激戦|Frenzy/i.test(text)){
  $('event').value='Frenzy';
  }
-
  else if(/Void/i.test(text)){
  $('event').value='Void';
  }
@@ -393,10 +496,8 @@ async function header(w){
  );
 
  if(m){
-
  $('date').value=
  `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')} ${m[4].padStart(2,'0')}:${m[5]}`;
-
  }
 
  for(const [k,x] of [
@@ -416,13 +517,12 @@ async function header(w){
 }
 
 function participantCount(){
-
  return data.filter(r=>
  typeof r.points==='number'&&!r.conflict
  ).length;
 }
 
-// ポイント位置を基準に名前と戦力を再解析
+// 得点欄から未検出の行を探す
 async function recoverFrame(w,t){
 
  await seek(t);
@@ -452,9 +552,6 @@ async function recoverFrame(w,t){
 
  if(bottom-top<.04)continue;
 
- // 同じ得点でも別人の可能性があるため
- // ポイントだけで重複判定しない
-
  await w.setParameters({
  tessedit_pageseg_mode:'6'
  });
@@ -475,58 +572,45 @@ async function recoverFrame(w,t){
 
  let m=parts[i].match(/\d[\d,. ]{5,}\d/);
 
- if(m){
+ if(!m)continue;
 
  let p=number(m[0]);
 
  if(p!==null&&p>=1000000){
-
  power=p;
  name=parts.slice(0,i).join(' ').trim();
-
  break;
  }
  }
- }
 
- if(!name||power===null)continue;
+ // 装飾文字で名前認識に失敗した場合
+ // 得点と戦力を残して確認可能にする
+
+ if(power===null)continue;
+
+ if(!name){
+
+ let existing=data.find(r=>
+ r.power===power&&
+ r.points===score&&
+ Math.abs(r.time-t)<=3
+ );
+
+ if(existing)continue;
+
+ name='Unknown_'+score;
+ }
 
  let before=participantCount();
 
- let existing=data.find(r=>
- norm(r.name)===norm(name)
- );
-
- if(existing){
-
- if(existing.points===null){
- existing.points=score;
- }
-
- }else{
-
- // 同一フレームの近い位置にある行は
- // OCR表記違いの可能性があるため確認対象
-
- let near=data.find(r=>
- Math.abs(r.time-t)<.1&&
- Math.abs(r.y-center)<.025
- );
-
- if(!near){
-
  addRow(name,power,score,t,center);
-
- }else if(near.points===null){
-
- near.points=score;
-
- }
- }
 
  if(participantCount()>before){
  recovered++;
  }
+
+ $('log').textContent+=
+ `再解析 ${t.toFixed(1)}秒: ${name} ${power} ${score}\n`;
  }
 }
 
@@ -538,9 +622,9 @@ async function retryParticipants(w){
  participantCount()>=official||
  cancel)return;
 
- let limit=boundaryTime===null?
- v.duration:
- Math.min(v.duration,boundaryTime+1);
+ let limit=boundary?
+ Math.min(v.duration,boundary.time+1):
+ v.duration;
 
  for(let t=.1;t<limit&&!cancel;t+=.5){
 
@@ -549,24 +633,26 @@ async function retryParticipants(w){
 
  await recoverFrame(w,t);
 
+ deduplicate();
  render();
+
+ $('bar').value=.8+.19*t/limit;
 
  if(participantCount()>=official)break;
  }
 }
 
-// 不参加補完
 function autoFillAbsent(){
 
  autoAbsent=0;
 
- if(boundaryTime===null)return;
+ if(!boundary)return;
 
  for(let r of data){
 
  let after=
- r.time>boundaryTime||
- (r.time===boundaryTime&&r.y>=boundaryY);
+ r.time>boundary.time||
+ (r.time===boundary.time&&r.y>=boundary.y);
 
  if(after&&r.points===null){
 
@@ -574,16 +660,6 @@ function autoFillAbsent(){
  r.inferred=true;
  autoAbsent++;
  }
- }
-
- let official=number($('participants').value);
-
- if(official!==null&&
- participantCount()!==official){
-
- warnings.push(
- '公式参加者数と検出参加者数が一致していません。'
- );
  }
 }
 
@@ -604,6 +680,13 @@ function ordered(){
  return [...positive,...unknown,...absent];
 }
 
+function needsReview(r){
+ return r.points===null||
+ r.conflict||
+ r.power===null||
+ r.name.startsWith('Unknown_');
+}
+
 function summary(){
 
  let positive=data.filter(r=>
@@ -614,9 +697,7 @@ function summary(){
 
  let absent=data.filter(r=>r.points==='--').length;
 
- let unknown=data.filter(r=>
- r.points===null||r.conflict||r.power===null
- ).length;
+ let unknown=data.filter(needsReview).length;
 
  let official=number($('participants').value);
 
@@ -626,26 +707,27 @@ function summary(){
  `0点 ${zero}人 / `+
  `不参加 ${absent}人 / `+
  `要確認 ${unknown}人 / `+
- `公式参加者 ${official??'未認識'}人 / `+
- `自動補完 ${autoAbsent}人`;
+ `公式参加者 ${official??'未認識'}人`;
 
- let msg=[...warnings];
+ let messages=[];
 
- if(official!==null&&
- participantCount()!==official){
+ if(official!==null&&participantCount()!==official){
 
- msg.push(
+ messages.push(
  `公式参加者との差：${official-participantCount()}人`
  );
  }
 
- $('warning').textContent=
- [...new Set(msg)].join(' / ');
+ if(unknown>0){
+ messages.push('要確認の行があります');
+ }
+
+ $('warning').textContent=messages.join(' / ');
 
  $('recovery').textContent=
- recovered>0?
- `再解析で ${recovered}人の参加情報を復元しました。`:
- '';
+ `重複統合 ${merged}回 / `+
+ `再解析復元 ${recovered}人 / `+
+ `不参加自動補完 ${autoAbsent}人`;
 }
 
 function render(){
@@ -657,9 +739,7 @@ function render(){
 
  let tr=document.createElement('tr');
 
- if(r.points===null||r.conflict||r.power===null){
- tr.className='warn';
- }
+ if(needsReview(r))tr.className='warn';
 
  let no=document.createElement('td');
  no.textContent=index+1;
@@ -681,9 +761,16 @@ function render(){
  point(i.value):
  number(i.value);
 
+ if(k==='name')r.names=[r.name];
+
+ if(k==='power'){
+ r.powers=r.power===null?[]:[r.power];
+ }
+
  if(k==='points'){
- r.inferred=false;
+ r.scores=r.points===null?[]:[r.points];
  r.conflict=false;
+ r.inferred=false;
  }
 
  summary();
@@ -717,23 +804,22 @@ $('start').onclick=async()=>{
 
  busy=true;
  cancel=false;
- autoAbsent=0;
+ merged=0;
  recovered=0;
- boundaryTime=null;
- boundaryY=null;
- warnings=[];
+ autoAbsent=0;
+ boundary=null;
+ frames=[];
+ data=[];
 
  $('start').disabled=true;
  $('file').disabled=true;
  $('bar').value=0;
-
- data=[];
+ $('log').textContent='';
 
  for(const k in fields){
  $(k).value='';
  }
 
- $('log').textContent='';
  render();
 
  let w,h;
@@ -794,6 +880,8 @@ $('start').onclick=async()=>{
  await w.terminate();
  w=null;
 
+ deduplicate();
+
  if(!cancel){
 
  let official=number($('participants').value);
@@ -801,7 +889,7 @@ $('start').onclick=async()=>{
  if(official!==null&&
  participantCount()<official){
 
- $('status').textContent='再解析の準備中';
+ $('status').textContent='参加者の再解析準備中';
 
  h=await Tesseract.createWorker('jpn+eng');
 
@@ -811,6 +899,7 @@ $('start').onclick=async()=>{
 
  if(!cancel){
 
+ deduplicate();
  autoFillAbsent();
 
  $('bar').value=1;
@@ -847,8 +936,11 @@ $('add').onclick=()=>{
 
  data.push({
  name:'',
+ names:[''],
  power:null,
+ powers:[],
  points:null,
+ scores:[],
  conflict:false,
  inferred:false,
  time:Infinity,
@@ -885,8 +977,7 @@ function matrix(){
  r.points==='--'?
  'Absent':
  'Participated',
- r.conflict||r.points===null||r.power===null?
- 'YES':'',
+ needsReview(r)?'YES':'',
  r.inferred?'YES':''
  ])
  ];
@@ -922,7 +1013,7 @@ $('copy').onclick=async()=>{
 
  }catch(e){
 
- alert('コピーできませんでした。CSV保存をお試しください。');
+ alert('コピーできませんでした。');
 
  }
 };
