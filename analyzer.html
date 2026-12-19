@@ -1,152 +1,51 @@
-
-<!DOCTYPE html>
+ 
+<!doctype html>
 <html lang="ja">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AOZ Polar Analyzer V3</title>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AOZ Analyzer V4.1</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <style>
-*{box-sizing:border-box}
-body{
-background:#101827;color:white;
-font-family:Arial,sans-serif;
-max-width:1200px;margin:auto;padding:16px
-}
-h1{color:#60a5fa}
-section{
-background:#1e293b;
-border-radius:12px;padding:16px;margin:14px 0
-}
-button,input,select,textarea{
-font-size:16px;padding:10px;margin:5px 0;
-max-width:100%
-}
-button{
-background:#2563eb;color:white;
-border:0;border-radius:8px
-}
-button:disabled{opacity:.5}
-input,textarea,select{
-background:#0f172a;color:white;
-border:1px solid #475569;border-radius:4px
-}
-video{width:100%;max-height:350px}
-progress{width:100%}
+body{background:#101827;color:#eef4ff;font:16px system-ui;margin:16px}
+section{background:#1d293b;padding:18px;border-radius:12px;margin:14px 0}
+button{background:#2563eb;color:white;border:0;border-radius:8px;padding:12px;margin:5px}
+input{background:#111827;color:white;border:1px solid #64748b;padding:8px;max-width:100%;box-sizing:border-box}
+video{width:220px;max-width:100%}
 table{width:100%;border-collapse:collapse}
-td,th{
-padding:6px;border-bottom:1px solid #475569
-}
-th{color:#93c5fd}
-td input{width:100%;min-width:95px}
-textarea{width:100%;height:150px}
-small{color:#94a3b8}
-.scroll{overflow-x:auto}
-.stats{
-display:grid;
-grid-template-columns:repeat(2,1fr);
-gap:10px
-}
-.stat{
-background:#0f172a;
-padding:14px;border-radius:8px
-}
-.stat strong{
-display:block;font-size:26px;color:#60a5fa
-}
-.warning{background:#59451d}
-.good{color:#4ade80}
+td,th{padding:5px;border-bottom:1px solid #475569}
+td input{width:100%}
+progress{width:100%}
+small{color:#a5b4c8}
 .warn{color:#fbbf24}
+pre{white-space:pre-wrap;max-height:220px;overflow:auto}
 </style>
-</head>
-<body>
 
-<h1>AOZ POLAR ANALYZER</h1>
-<p>Nation 385 | Version 3.0</p>
+<h1>AOZ Analyzer V4.1</h1>
 
 <section>
-<h3>1. 動画選択</h3>
-<input type="file" id="file" accept="video/*">
-<video id="video" controls playsinline preload="auto"></video>
-</section>
-
-<section>
-<h3>2. イベント情報</h3>
-開催日時<br>
-<input id="date" type="datetime-local"><br>
-参加者数<br>
-<input id="participants" type="number" min="0"><br>
-同盟順位<br>
-<input id="rank" type="number" min="1"><br>
-同盟ポイント<br>
-<input id="alliancePoints" type="number" min="0">
-</section>
-
-<section>
-<h3>3. メンバー名簿</h3>
-<small>
-1行に1人ずつ入力してください。
-空欄でも解析できます。
-</small>
-<textarea id="roster" placeholder="RAIDO
-G.I.S
-AeoniX
-Sergar
-BLACK
-CutieTime
-Fuqoff
-ZTrain"></textarea>
-<button id="saveRoster">名簿を保存</button>
-<p id="rosterStatus"></p>
-</section>
-
-<section>
-<h3>4. 動画解析</h3>
-読み取り間隔
-<select id="interval">
-<option value="0.5">0.5秒</option>
-<option value="1" selected>1秒</option>
-<option value="2">2秒</option>
-</select><br>
-<button id="start" disabled>解析開始</button>
-<button id="stop" disabled>停止</button>
-<progress id="progress" max="100" value="0"></progress>
+<h2>1. 動画を選択</h2>
+<input id="file" type="file" accept="video/*">
+<p><video id="v" playsinline muted controls preload="auto"></video></p>
+<button id="start">解析開始</button>
+<button id="stop">停止</button>
+<progress id="bar" value="0" max="1"></progress>
 <p id="status">動画を選択してください</p>
 </section>
 
 <section>
-<h3>5. 集計結果</h3>
-<div class="stats">
-<div class="stat">検出メンバー<strong id="total">0</strong></div>
-<div class="stat">得点あり<strong id="active">0</strong></div>
-<div class="stat">得点なし<strong id="inactive">0</strong></div>
-<div class="stat">要確認<strong id="review">0</strong></div>
-</div>
-<p id="rate"></p>
-<p id="check"></p>
+<h2>2. イベント情報（自動認識）</h2>
+<div id="meta"></div>
+<small>未認識の項目は空欄になります。</small>
 </section>
 
 <section>
-<h3>6. プレイヤー一覧</h3>
-<select id="filter">
-<option value="all">全員表示</option>
-<option value="active">得点あり</option>
-<option value="inactive">得点なし</option>
-<option value="review">要確認のみ</option>
-</select>
-<button id="sort">ポイント順</button>
-<small>黄色の行は読み取り結果を確認してください。</small>
-<div class="scroll">
+<h2>3. 集計結果</h2>
+<small>--：不参加 / 0：参加・得点なし / 空欄：未認識</small>
+<p id="summary"></p>
+<div style="overflow:auto">
 <table>
 <thead>
-<tr>
-<th>No.</th>
-<th>Player</th>
-<th>Power</th>
-<th>Points</th>
-<th>確認</th>
-<th>削除</th>
-</tr>
+<tr><th>Player</th><th>Power</th><th>Points</th><th>削除</th></tr>
 </thead>
 <tbody id="rows"></tbody>
 </table>
@@ -157,526 +56,331 @@ ZTrain"></textarea>
 </section>
 
 <section>
-<h3>7. OCR原文</h3>
-<textarea id="raw" readonly></textarea>
+<details>
+<summary>OCR原文・診断</summary>
+<pre id="log"></pre>
+</details>
 </section>
-
-<canvas id="canvas" hidden></canvas>
 
 <script>
 const $=id=>document.getElementById(id);
-const video=$("video");
-const canvas=$("canvas");
-const ctx=canvas.getContext("2d");
-let players=[];
-let observations=[];
-let stopped=false;
-let url;
+const v=$('v');
+const canvas=document.createElement('canvas');
+const ctx=canvas.getContext('2d',{willReadFrequently:true});
+let data=[],cancel=false,busy=false,url;
 
-try{
-$("roster").value=
-localStorage.getItem("aozRoster")||"";
-}catch(e){}
-
-$("saveRoster").onclick=()=>{
-try{
-localStorage.setItem("aozRoster",$("roster").value);
-$("rosterStatus").textContent="名簿を保存しました";
-}catch(e){
-$("rosterStatus").textContent="名簿を保存できませんでした";
-}
+const fields={
+ event:'イベント',
+ date:'開催日時',
+ participants:'参加者数',
+ rank:'同盟順位',
+ alliancePoints:'同盟ポイント'
 };
+
+for(const [k,l] of Object.entries(fields)){
+ let p=document.createElement('p');
+ p.textContent=l+'：';
+ let i=document.createElement('input');
+ i.id=k;
+ i.placeholder='未認識';
+ p.append(i);
+ $('meta').append(p);
+ i.oninput=summary;
+}
+
+$('file').onchange=()=>{
+ if(busy)return;
+ if(url)URL.revokeObjectURL(url);
+ if($('file').files[0]){
+ url=URL.createObjectURL($('file').files[0]);
+ v.src=url;
+ v.load();
+ }
+};
+
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+
+function waitEvent(el,name,ms=12000){
+ return new Promise((resolve,reject)=>{
+ let timer;
+ const done=()=>{
+ clearTimeout(timer);
+ el.removeEventListener(name,done);
+ resolve();
+ };
+ el.addEventListener(name,done,{once:true});
+ timer=setTimeout(()=>{
+ el.removeEventListener(name,done);
+ reject(Error(name+' timeout'));
+ },ms);
+ });
+}
+
+async function seek(t){
+ v.pause();
+ if(Math.abs(v.currentTime-t)>.015||v.seeking){
+ const p=waitEvent(v,'seeked');
+ v.currentTime=t;
+ await p;
+ }
+ await delay(200);
+ if(v.seeking)await waitEvent(v,'seeked');
+ if(v.readyState<2)await waitEvent(v,'loadeddata');
+ canvas.width=v.videoWidth;
+ canvas.height=v.videoHeight;
+ ctx.drawImage(v,0,0);
+}
+
+function crop(x,y,w,h,scale=2){
+ let c=document.createElement('canvas');
+ c.width=Math.round(canvas.width*w*scale);
+ c.height=Math.round(canvas.height*h*scale);
+ let g=c.getContext('2d');
+ g.drawImage(canvas,canvas.width*x,canvas.height*y,
+ canvas.width*w,canvas.height*h,0,0,c.width,c.height);
+ let im=g.getImageData(0,0,c.width,c.height);
+ for(let i=0;i<im.data.length;i+=4){
+ let a=im.data[i]*.299+im.data[i+1]*.587+im.data[i+2]*.114;
+ let b=a>145?0:255;
+ im.data[i]=im.data[i+1]=im.data[i+2]=b;
+ }
+ g.putImageData(im,0,0);
+ return c;
+}
+
+function number(s){
+ let t=String(s).trim().replace(/[,.\s]/g,'');
+ return /^\d+$/.test(t)?Number(t):null;
+}
+
+function point(s){
+ s=String(s).trim();
+ return /^[-—–−ー\s]+$/.test(s)&&s?'--':number(s);
+}
 
 function norm(s){
-return String(s).toLowerCase()
-.replace(/[^a-z0-9]/g,"");
+ return s.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 }
 
-function distance(a,b){
-a=norm(a);b=norm(b);
-let row=Array.from(
-{length:b.length+1},(_,i)=>i
-);
-for(let i=1;i<=a.length;i++){
-let next=[i];
-for(let j=1;j<=b.length;j++){
-next[j]=Math.min(
-next[j-1]+1,row[j]+1,
-row[j-1]+(a[i-1]===b[j-1]?0:1)
-);
-}
-row=next;
-}
-return row[b.length];
+function addRow(n,p,s){
+ if(!n||p===null)return;
+ let found=data.find(r=>norm(r.name)===norm(n)||r.power===p);
+ if(found){
+ if(s!==null&&found.points===null)found.points=s;
+ else if(s!==null&&found.points!==s)found.conflict=true;
+ if(found.power!==p)found.conflict=true;
+ return;
+ }
+ data.push({name:n,power:p,points:s,conflict:false});
 }
 
-function cleanName(s){
-return s.trim()
-.replace(/^[^a-zA-Z0-9]+/,"")
-.replace(/[\s|]+$/,"");
-}
-
-function matchRoster(name){
-const list=$("roster").value
-.split(/\n/).map(s=>s.trim())
-.filter(s=>norm(s));
-
-const exact=list.filter(
-s=>norm(s)===norm(name)
-);
-if(exact.length===1)return exact[0];
-
-if(norm(name).length<5)return name;
-
-const matches=list.filter(
-s=>distance(s,name)<=1
-);
-return matches.length===1?matches[0]:name;
-}
-
-function vote(items){
-const map=new Map();
-for(const v of items){
-if(v===""||v==null)continue;
-map.set(v,(map.get(v)||0)+1);
-}
-const sorted=[...map.entries()]
-.sort((a,b)=>b[1]-a[1]);
-return {
-value:sorted[0]?.[0]??"",
-count:sorted[0]?.[1]??0,
-conflict:sorted.length>1
-};
-}
-
-function powerNear(a,b){
-a=String(a);b=String(b);
-if(a.length!==b.length)return false;
-let diff=0;
-for(let i=0;i<a.length;i++){
-if(a[i]!==b[i])diff++;
-}
-return diff<=1;
-}
-
-function rebuild(){
-const groups=[];
-
-for(const o of observations){
-const name=matchRoster(o.name);
-
-const candidates=groups.filter(g=>{
-return g.some(p=>{
-const sameName=norm(p.name)===norm(name);
-const samePower=p.power===o.power;
-const nearName=norm(name).length>=4
-&&distance(p.name,name)<=2;
-
-const scoreCompatible=
-p.points===""||o.points===""||
-p.points===o.points;
-
-return (
-samePower&&nearName&&scoreCompatible
-) || (
-sameName&&powerNear(p.power,o.power)
-&&scoreCompatible
-);
-});
-});
-
-if(candidates.length===1){
-candidates[0].push({...o,name});
-}else{
-groups.push([{...o,name}]);
-}
-}
-
-players=groups.map(g=>{
-const n=vote(g.map(p=>p.name));
-const p=vote(g.map(p=>p.power));
-const s=vote(g.map(p=>p.points));
-
-return {
-name:n.value,
-power:p.value,
-points:s.value,
-review:
-g.length<2||
-n.conflict||
-p.conflict||
-s.conflict||
-s.value==="",
-reads:g.length
-};
-});
-
-for(let i=0;i<players.length;i++){
-for(let j=i+1;j<players.length;j++){
-const a=players[i],b=players[j];
-if(
-a.power===b.power||
-norm(a.name)===norm(b.name)
-){
-a.review=true;
-b.review=true;
-}
-}
-}
-sortPlayers();
-}
-
-function sortPlayers(){
-players.sort((a,b)=>{
-if(a.points==="")return b.points===""?0:1;
-if(b.points==="")return -1;
-return Number(b.points)-Number(a.points);
-});
-}
-
-function updateStats(){
-const active=players.filter(
-p=>p.points!==""&&Number(p.points)>0
-).length;
-const inactive=players.filter(
-p=>p.points!==""&&Number(p.points)===0
-).length;
-const review=players.filter(p=>p.review).length;
-
-$("total").textContent=players.length;
-$("active").textContent=active;
-$("inactive").textContent=inactive;
-$("review").textContent=review;
-
-$("rate").textContent=players.length?
-"検出メンバー内の得点あり割合："+
-(active/players.length*100).toFixed(1)+"%":"";
-
-const expected=$("participants").value;
-
-$("check").textContent=expected?
-"公式参加者数："+expected+
-"人 / 得点あり："+active+"人":"";
-
-$("check").className=
-expected&&Number(expected)===active?
-"good":"warn";
+function summary(){
+ let positive=data.filter(r=>typeof r.points==='number'&&r.points>0).length;
+ let zero=data.filter(r=>r.points===0).length;
+ let absent=data.filter(r=>r.points==='--').length;
+ let unknown=data.filter(r=>r.points===null||r.conflict).length;
+ $('summary').textContent=
+ `検出 ${data.length}人 / 得点あり ${positive}人 / 0点 ${zero}人 / 不参加 ${absent}人 / 要確認 ${unknown}人 / 検出参加者 ${positive+zero}人 / 公式参加者 ${$('participants').value||'未認識'}`;
 }
 
 function render(){
-const body=$("rows");
-body.replaceChildren();
-const filter=$("filter").value;
+ const body=$('rows');
+ body.replaceChildren();
+ data.sort((a,b)=>
+ (typeof b.points==='number'?b.points:b.points==='--'?-1:-2)-
+ (typeof a.points==='number'?a.points:a.points==='--'?-1:-2));
+ for(const r of data){
+ let tr=document.createElement('tr');
+ if(r.points===null||r.conflict)tr.className='warn';
+ for(const k of ['name','power','points']){
+ let td=document.createElement('td');
+ let i=document.createElement('input');
+ i.value=r[k]??'';
+ i.placeholder='未認識';
+ i.onchange=()=>{
+ r[k]=k==='name'?i.value:k==='points'?point(i.value):number(i.value);
+ summary();
+ };
+ td.append(i);
+ tr.append(td);
+ }
+ let td=document.createElement('td');
+ let b=document.createElement('button');
+ b.textContent='×';
+ b.onclick=()=>{
+ data=data.filter(x=>x!==r);
+ render();
+ };
+ td.append(b);
+ tr.append(td);
+ body.append(tr);
+ }
+ summary();
+}
 
-players.forEach((p,i)=>{
-if(filter==="active"&&
-(p.points===""||Number(p.points)<=0))return;
-if(filter==="inactive"&&
-(p.points===""||Number(p.points)!==0))return;
-if(filter==="review"&&!p.review)return;
+function lines(d){
+ return (d.lines||[]).map(l=>({
+ text:l.text.trim(),
+ y:(l.bbox.y0+l.bbox.y1)/2
+ })).filter(l=>l.text).sort((a,b)=>a.y-b.y);
+}
 
-const tr=document.createElement("tr");
-if(p.review)tr.className="warning";
+async function header(w){
+ let a=await w.recognize(crop(.12,0,.76,.12));
+ let text=a.data.text;
+ $('log').textContent+='HEADER '+text+'\n';
 
-const no=document.createElement("td");
-no.textContent=i+1;
-tr.appendChild(no);
+ if(/極地|遠征|Polar/i.test(text))
+ $('event').value='Polar';
+ else if(/激戦|Frenzy/i.test(text))
+ $('event').value='Frenzy';
 
-["name","power","points"].forEach(key=>{
-const td=document.createElement("td");
-const input=document.createElement("input");
-input.value=p[key];
-if(key!=="name")input.inputMode="numeric";
+ let m=text.match(/(20\d{2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})\s+(\d{1,2})\s*[:：]\s*(\d{2})/);
 
-input.onchange=()=>{
-p[key]=key==="name"?
-input.value:
-input.value.replace(/[^\d]/g,"");
-input.value=p[key];
-p.review=true;
-tr.className="warning";
-updateStats();
+ if(m)$('date').value=
+ `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')} ${m[4].padStart(2,'0')}:${m[5]}`;
+
+ for(const [k,x] of [
+ ['participants',.20],
+ ['rank',.43],
+ ['alliancePoints',.64]
+ ]){
+ let d=await w.recognize(crop(x,.146,.17,.03));
+ let n=number(d.data.text);
+ if(n!==null)$(k).value=n;
+ }
+}
+
+$('start').onclick=async()=>{
+ if(busy||!v.src)return;
+ busy=true;
+ cancel=false;
+ $('start').disabled=true;
+ $('file').disabled=true;
+ $('bar').value=0;
+ data=[];
+ for(const k in fields)$(k).value='';
+ $('log').textContent='';
+ render();
+ let w,h;
+
+ try{
+ if(v.readyState<2)await waitEvent(v,'loadeddata');
+ if(!Number.isFinite(v.duration))
+ throw Error('動画の長さを取得できません');
+
+ $('status').textContent='OCR準備中';
+
+ w=await Tesseract.createWorker('eng');
+ h=await Tesseract.createWorker('jpn+eng');
+
+ await seek(.1);
+ await header(h);
+ await h.terminate();
+ h=null;
+
+ await w.setParameters({tessedit_pageseg_mode:'11'});
+
+ for(let t=.1;t<v.duration&&!cancel;t+=1){
+ await seek(t);
+
+ let left=await w.recognize(crop(.24,.22,.40,.75));
+ let right=await w.recognize(crop(.65,.22,.23,.75));
+
+ let L=lines(left.data);
+ let R=lines(right.data);
+
+ $('log').textContent+=
+ `\n--- ${t.toFixed(1)} sec (actual ${v.currentTime.toFixed(2)}) ---\n${left.data.text}\nPOINTS:\n${right.data.text}\n`;
+
+ for(let i=1;i<L.length;i++){
+ let p=L[i].text.match(/\d[\d,. ]{5,}\d/);
+ if(!p)continue;
+ let power=number(p[0]);
+ if(power===null||power<1000000)continue;
+
+ let n=L[i-1];
+ if(!/[a-zA-Z]/.test(n.text)||
+ L[i].y-n.y>canvas.height*.09*2)continue;
+
+ let center=(n.y+L[i].y)/2;
+ let candidates=R.filter(q=>
+ Math.abs(q.y-center)<canvas.height*.035*2
+ ).sort((a,b)=>
+ Math.abs(a.y-center)-Math.abs(b.y-center));
+
+ let s=null;
+ if(candidates.length)s=point(candidates[0].text);
+
+ addRow(n.text,power,s);
+ }
+
+ $('bar').value=t/v.duration;
+ $('status').textContent=
+ `解析中 ${t.toFixed(1)} / ${v.duration.toFixed(1)} 秒`;
+ render();
+ }
+
+ if(!cancel)$('bar').value=1;
+ $('status').textContent=cancel?
+ '停止しました':'解析完了。結果を確認してください。';
+
+ }catch(e){
+ $('status').textContent='エラー: '+e.message;
+ }finally{
+ if(w)await w.terminate();
+ if(h)await h.terminate();
+ busy=false;
+ $('start').disabled=false;
+ $('file').disabled=false;
+ render();
+ }
 };
-td.appendChild(input);
-tr.appendChild(td);
-});
 
-const check=document.createElement("td");
-const confirm=document.createElement("button");
-confirm.textContent=p.review?"確認":"済";
-confirm.onclick=()=>{
-p.review=!p.review;
+$('stop').onclick=()=>cancel=true;
+
+$('add').onclick=()=>{
+ data.push({name:'',power:null,points:null});
+ render();
+};
+
+function matrix(){
+ return [
+ ['Event','Date','Participants','AllianceRank','AlliancePoints',
+ 'Player','Power','Points','Participation','Review'],
+ ...data.map(r=>[
+ ...Object.keys(fields).map(k=>$(k).value),
+ r.name,r.power??'',r.points??'',
+ r.conflict||r.points===null?'Unknown':
+ r.points==='--'?'Absent':'Participated',
+ r.conflict||r.points===null?'YES':''
+ ])
+ ];
+}
+
+$('csv').onclick=()=>{
+ let s=matrix().map(r=>r.map(x=>
+ '"'+String(x).replaceAll('"','""')+'"'
+ ).join(',')).join('\r\n');
+ let a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob(
+ ['\ufeff',s],{type:'text/csv'}
+ ));
+ a.download='aoz-event.csv';
+ a.click();
+};
+
+$('copy').onclick=async()=>{
+ try{
+ await navigator.clipboard.writeText(
+ matrix().map(r=>r.join('\t')).join('\n')
+ );
+ $('status').textContent='コピーしました';
+ }catch(e){
+ alert('コピーできませんでした。CSV保存をお試しください。');
+ }
+};
+
 render();
-};
-check.appendChild(confirm);
-tr.appendChild(check);
-
-const td=document.createElement("td");
-const del=document.createElement("button");
-del.textContent="×";
-del.onclick=()=>{
-players.splice(i,1);
-render();
-};
-td.appendChild(del);
-tr.appendChild(td);
-body.appendChild(tr);
-});
-updateStats();
-}
-
-$("filter").onchange=render;
-$("participants").oninput=updateStats;
-$("sort").onclick=()=>{
-sortPlayers();render();
-};
-
-$("add").onclick=()=>{
-players.push({
-name:"",power:"",points:"",
-review:true,reads:0
-});
-render();
-};
-
-$("file").onchange=()=>{
-$("start").disabled=true;
-if(!$("file").files.length)return;
-if(url)URL.revokeObjectURL(url);
-url=URL.createObjectURL($("file").files[0]);
-video.src=url;
-video.load();
-};
-
-video.onloadedmetadata=()=>{
-$("start").disabled=false;
-$("status").textContent=
-"動画時間："+video.duration.toFixed(1)+"秒";
-};
-
-video.onerror=()=>{
-$("status").textContent="動画の読み込み失敗";
-};
-
-function seek(t){
-return new Promise((resolve,reject)=>{
-if(Math.abs(video.currentTime-t)<0.01
-&&video.readyState>=2){
-resolve();return;
-}
-const done=()=>{
-clearTimeout(timer);
-video.removeEventListener("seeked",done);
-resolve();
-};
-const timer=setTimeout(()=>{
-video.removeEventListener("seeked",done);
-reject(new Error("動画読み取りタイムアウト"));
-},15000);
-video.addEventListener("seeked",done);
-video.currentTime=t;
-});
-}
-
-function crop(x,y,w,h){
-const vw=video.videoWidth;
-const vh=video.videoHeight;
-canvas.width=Math.round(vw*w*2);
-canvas.height=Math.round(vh*h*2);
-ctx.drawImage(video,vw*x,vh*y,vw*w,vh*h,
-0,0,canvas.width,canvas.height);
-
-const img=ctx.getImageData(
-0,0,canvas.width,canvas.height
-);
-
-for(let i=0;i<img.data.length;i+=4){
-const g=.299*img.data[i]+
-.587*img.data[i+1]+.114*img.data[i+2];
-const v=g>145?0:255;
-img.data[i]=v;
-img.data[i+1]=v;
-img.data[i+2]=v;
-}
-ctx.putImageData(img,0,0);
-}
-
-function parse(data,frame){
-const lines=(data.lines||[]).map(l=>({
-text:l.text.trim(),
-y:(l.bbox.y0+l.bbox.y1)/2,
-x:l.bbox.x0
-}));
-
-const left=lines.filter(
-l=>l.x<canvas.width*.54
-);
-const right=lines.filter(
-l=>l.x>=canvas.width*.54
-);
-
-const pattern=/\d{1,3}(?:[,. ]\d{3}){2,}/;
-
-for(const p of left){
-const m=p.text.match(pattern);
-if(!m)continue;
-
-const power=m[0].replace(/[^\d]/g,"");
-if(power.length<7||power.length>10)continue;
-
-const names=left.filter(l=>
-l.y<p.y&&
-p.y-l.y<canvas.height*.065&&
-/[a-zA-Z]/.test(l.text)&&
-!pattern.test(l.text)
-).sort((a,b)=>b.y-a.y);
-
-if(!names.length)continue;
-const name=cleanName(names[0].text);
-if(!norm(name))continue;
-
-const target=(names[0].y+p.y)/2;
-
-const scores=right.filter(l=>
-Math.abs(l.y-target)<canvas.height*.025
-).sort((a,b)=>
-Math.abs(a.y-target)-Math.abs(b.y-target)
-);
-
-let points="";
-if(scores.length){
-const text=scores[0].text;
-if(/^[\d,. ]+$/.test(text)){
-points=text.replace(/[^\d]/g,"");
-}else if(/^[-—–]+$/.test(text)){
-points="0";
-}
-}
-
-observations.push({
-name,power,points,frame
-});
-}
-}
-
-$("stop").onclick=()=>{stopped=true};
-
-$("start").onclick=async()=>{
-stopped=false;
-players=[];
-observations=[];
-render();
-$("raw").value="";
-$("start").disabled=true;
-$("stop").disabled=false;
-$("file").disabled=true;
-$("progress").value=0;
-video.pause();
-
-let worker;
-try{
-$("status").textContent="OCR準備中...";
-worker=await Tesseract.createWorker("eng");
-
-await worker.setParameters({
-tessedit_pageseg_mode:"11"
-});
-
-const step=Number($("interval").value);
-const total=Math.ceil(video.duration/step);
-
-for(let i=0;i<total&&!stopped;i++){
-const t=Math.max(0,Math.min(
-i*step+.1,video.duration-.01
-));
-
-await seek(t);
-crop(.242,.22,.58,.755);
-
-const r=await worker.recognize(canvas);
-
-$("raw").value+="\n--- "+
-t.toFixed(1)+" sec ---\n"+r.data.text;
-
-parse(r.data,i);
-
-$("progress").value=(i+1)/total*100;
-$("status").textContent=
-"解析中："+(i+1)+"/"+total;
-}
-
-rebuild();
-render();
-
-$("status").textContent=stopped?
-"途中停止・暫定集計":"解析完了！";
-
-}catch(e){
-rebuild();
-render();
-$("status").textContent="エラー："+e.message;
-}finally{
-if(worker)await worker.terminate();
-$("start").disabled=false;
-$("stop").disabled=true;
-$("file").disabled=false;
-}
-};
-
-function records(){
-return [
-["Event","Date","Participants",
-"AllianceRank","AlliancePoints",
-"Player","Power","Points","Review"],
-...players.map(p=>[
-"Polar",$("date").value,
-$("participants").value,
-$("rank").value,
-$("alliancePoints").value,
-p.name,p.power,p.points,
-p.review?"Required":"Checked"
-])
-];
-}
-
-function safe(v){
-const s=String(v);
-return /^[=+\-@\t\r]/.test(s)?"'"+s:s;
-}
-
-$("csv").onclick=()=>{
-const text=records().map(r=>
-r.map(v=>'"'+safe(v)
-.replace(/"/g,'""')+'"').join(",")
-).join("\r\n");
-
-const blob=new Blob(
-["\uFEFF"+text],
-{type:"text/csv;charset=utf-8"}
-);
-const a=document.createElement("a");
-const u=URL.createObjectURL(blob);
-a.href=u;
-a.download="AOZ_Polar_V3.csv";
-document.body.appendChild(a);
-a.click();
-a.remove();
-setTimeout(()=>URL.revokeObjectURL(u),30000);
-};
-
-$("copy").onclick=async()=>{
-const text=records().map(r=>
-r.map(safe).join("\t")
-).join("\n");
-
-try{
-await navigator.clipboard.writeText(text);
-$("status").textContent="コピー完了";
-}catch(e){
-$("raw").value=text;
-$("raw").select();
-}
-};
 </script>
-</body>
 </html>
