@@ -15,7 +15,7 @@ function translate(root){
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
  while(n=walker.nextNode()){
   if(n.parentElement.closest('script,style,pre,input,textarea,[data-no-translate],#uiLanguage'))continue;
-  if(n.parentElement.tagName==='OPTION'&&!n.parentElement.hasAttribute('value'))n.parentElement.value=n.parentElement.textContent;
+  if(n.parentElement.tagName==='OPTION'&&!n.parentElement.hasAttribute('value'))n.parentElement.value=n.parentElement.value;
   const current=n.nodeValue,old=originals.get(n);
   const source=old&&old.last===current?old.source:current;
   const key=source.trim(),entry=dictionary[key];
@@ -23,7 +23,7 @@ function translate(root){
   const next=source.replace(key,entry[lang]||key);originals.set(n,{source,last:next});if(next!==current)n.nodeValue=next;
  }
 }
-function apply(){document.documentElement.lang=lang;for(const s of document.querySelectorAll('section, .aam-nav, .portal-hero, .app-subtitle')){s.dir=['ar','he'].includes(lang)?'rtl':'ltr';translate(s)}}
+function apply(){document.documentElement.lang=lang;for(const s of document.querySelectorAll('section, .aam-nav, .portal-hero, .app-subtitle')){const dir=['ar','he'].includes(lang)?'rtl':'ltr';if(s.dir!==dir)s.dir=dir;translate(s)}}
 picker.value=lang;picker.onchange=()=>{lang=picker.value;try{localStorage.setItem('aam-ui-language',lang)}catch(e){}apply()};
 const observer=new MutationObserver(()=>apply());for(const s of document.querySelectorAll('section, .aam-nav, .portal-hero, .app-subtitle'))observer.observe(s,{childList:true,subtree:true,characterData:true});
 apply();
