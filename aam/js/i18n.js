@@ -9,7 +9,7 @@ let lang='ja';try{lang=localStorage.getItem('aam-ui-language')||navigator.langua
 if(![...picker.options].some(o=>o.value===lang))lang='en';
 const originals=new WeakMap();
 const attrOriginals=new WeakMap();
-window.AAMI18n={t:key=>dictionary[key]?.[lang]||key};
+window.AAMI18n={t:key=>dictionary[key]?.[lang]||key,format:(key,values={})=>(dictionary[key]?.[lang]||key).replace(/\{(\w+)\}/g,(match,name)=>Object.prototype.hasOwnProperty.call(values,name)?String(values[name]):match)};
 function translate(root){
  for(const el of root.querySelectorAll('[placeholder], [title]')){if(el.closest('[data-no-translate]'))continue;const saved=attrOriginals.get(el)||{};for(const a of ['placeholder','title']){if(!el.hasAttribute(a))continue;const current=el.getAttribute(a),old=saved[a],source=old&&old.last===current?old.source:current,next=dictionary[source]?.[lang]||source;saved[a]={source,last:next};if(next!==current)el.setAttribute(a,next)}attrOriginals.set(el,saved)}
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
