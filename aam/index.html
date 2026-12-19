@@ -4,16 +4,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AOZ Alliance Manager RC 1</title>
+<title>AOZ Alliance Manager RC 3</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<link rel="stylesheet" href="css/analyzer.css?v=rc1">
+<link rel="stylesheet" href="css/analyzer.css?v=rc3">
 </head>
-<body>
+<body class="aam-admin">
 <label>Language / 言語 <select id="uiLanguage"><option value="ja">日本語</option><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option><option value="pt">Português</option><option value="ru">Русский</option><option value="tr">Türkçe</option><option value="ko">한국어</option><option value="zh">简体中文</option><option value="he">עברית</option><option value="da">Dansk</option><option value="pl">Polski</option><option value="it">Italiano</option><option value="ar">العربية</option></select></label>
 
-<h1>AOZ Alliance Manager RC 1</h1><p>Image Analyzer V2.7</p>
+<h1>AOZ Alliance Manager RC 3</h1><p class="app-subtitle">画像解析・参加実績・同盟運営をひとつに</p><nav class="aam-nav" aria-label="主要機能"><a href="#scan">画像解析</a><a href="#review">確認・修正</a><a href="#history">保存・履歴</a><a href="#operations">運営分析</a><a href="#members">メンバー</a><a href="#rewards">XP・称号</a><a href="#backup">バックアップ</a></nav><section class="quick-guide"><h2>イベントを登録する</h2><div class="step-grid"><a href="#scan"><b>01</b>画像を選択・解析</a><a href="#eventInfo"><b>02</b>イベント情報を確認</a><a href="#review"><b>03</b>要確認行を修正</a><a href="#history"><b>04</b>解析結果を保存</a></div><p>保存後は運営分析・メンバー管理へ。公開やバックアップは必要なときだけ実行します。</p></section>
 
-<section>
+<section id="scan">
 <h2>1. スクリーンショット</h2>
 <input id="files" type="file" accept="image/*" multiple>
 
@@ -66,7 +66,7 @@
 </small>
 
 <div class="toolbar">
-<button id="start">解析開始</button>
+<button class="primary-action" id="start">解析開始</button>
 <button id="stop" disabled>停止</button>
 </div>
 
@@ -75,7 +75,7 @@
 <small id="timer"></small>
 </section>
 
-<section>
+<section id="dictionary">
 <h2>2. プレイヤー辞書</h2>
 <p id="dictionaryStatus"></p>
 
@@ -89,7 +89,7 @@ V2.6・V2.5・V2.4辞書の初回移行に対応しています。
 <button id="saveConfirmed">確認済みの名前を登録</button>
 <button id="exportDictionary">辞書バックアップ</button>
 <button id="importDictionary">辞書読み込み</button>
-<button id="clearDictionary">辞書削除</button>
+<button class="caution-action" id="clearDictionary">辞書削除</button>
 <input id="dictionaryFile" type="file" accept=".json,application/json" hidden>
 </div>
 
@@ -99,12 +99,12 @@ V2.6・V2.5・V2.4辞書の初回移行に対応しています。
 </details>
 </section>
 
-<section>
+<section id="eventInfo">
 <h2>3. イベント情報</h2>
 <div id="meta"></div>
 </section>
 
-<section>
+<section id="review">
 <h2>4. 集計結果</h2>
 <div id="stats" class="stats"></div>
 <p id="warning" class="warn"></p>
@@ -166,23 +166,23 @@ DICT：辞書補正 / NAME IMG：名前画像一致
 <div id="previewContent"></div>
 </div>
 
-<section><h2>運営ダッシュボード</h2><label>対象月 <input type="month" id="opsMonth"></label><button id="opsRefresh">更新</button> <label><input type="checkbox" id="opsDraft" checked> 要確認イベントを含む（暫定）</label><p id="opsStatus" role="status"></p><div id="opsSummary"></div><h3>月別推移・前月比較</h3><div id="opsTrend"></div><h3>イベント別参加率</h3><div id="opsEvents"></div><h3>個人分析</h3><label>名前 <input id="opsSearch"></label><label>参加率上限 (%) <input id="opsRate" type="number" min="0" max="100" value="100"></label><label>連続不参加 <input id="opsStreak" type="number" min="0" value="0"></label><div id="opsPlayers"></div><div id="opsDetail"></div><button id="opsReport">運営会議用レポートCSV</button></section><section data-localize><h2>5. イベント履歴</h2><p>端末内に解析結果を保存します。定期的にバックアップしてください。</p><label>Nation <input id="historyNation" value="385"></label> <label>同盟 <input id="historyAlliance" value="ROX"></label><div class="toolbar"><button id="saveEvent">解析結果を保存</button><button id="selectPublicProfiles">公開対象者を選択</button><div id="publicProfiles"></div><label>GitHub token (保存しません) <input id="cloudToken" type="password" autocomplete="off"></label><button id="cloudPublish">クラウド公開（一般公開）</button><p id="cloudStatus" role="status"></p><button id="publishReport">公開用集計JSON</button><a href="member.html">Member Portal</a><button id="historyBackup">履歴JSONバックアップ</button><label>バックアップ復元 <input id="historyRestore" type="file" accept=".json,application/json"></label></div><input id="historyFilter" placeholder="イベント・日付・同盟で検索"><p id="historyNotice" role="status" style="color:#86efac"></p><p id="historyStatus" role="status"></p><div id="historyList"></div></section>
-<section data-localize><h2>6. 統計ダッシュボード</h2><p>参加率は参加÷（参加＋不参加）。不明は分母から除外し、ID未確定者は個人集計から除外します。未掲載者を不参加とはみなしません。</p><div class="toolbar"><label>Nation 同盟 <input id="dashScope" value="385 ROX"></label><label>イベント <select id="dashType"><option value="">すべて</option><option>Polar</option><option>Frenzy</option><option>頂上戦争</option><option>鉄血のバトルフィールド</option><option>Wasteland</option><option>DOD</option><option>Void</option><option>グローバル覇権の争い</option></select></label><label>開始 <input type="date" id="dashFrom"></label><label>終了 <input type="date" id="dashTo"></label><label><input type="checkbox" id="dashDraft">要確認イベントを含む</label><label>並び順 <select id="dashSort"><option value="rate">参加率</option><option value="count">参加回数</option><option value="power">戦力</option></select></label><button id="dashRefresh">更新</button></div><div id="dashResults"></div></section>
-<section data-localize><h2>7. ROX Challenge / Hall of Fame</h2><p>参加すること自体を評価します。確定イベントのみ使用し、ID未確定者は個人実績から除外します。</p><div class="toolbar"><label>Nation 同盟 <input id="motScope" value="385 ROX"></label><label>対象月 <input type="month" id="motMonth"></label><label>目標参加率 (%) <input type="number" id="motTarget" min="1" max="100" value="60"></label><label><input type="checkbox" id="motDraft">要確認イベントをプレビュー</label><button id="motRefresh">更新</button><button id="motShare">成果画像 PNG</button></div><div id="motResults"></div></section>
-<section><h2>8. メンバーマスター / Member Master</h2><p>公開表示名はOCR辞書・過去のイベント・XPとは独立して管理します。</p><input id="memberNewName" placeholder="新規メンバー名"><button id="memberMasterAdd">手動登録</button><button id="memberMasterBulk">表示中のメンバーを一括保存</button><input id="memberMasterFilter" placeholder="名前で検索"><button id="memberMasterRefresh">更新</button><p id="memberMasterStatus" role="status"></p><div id="memberMasterList"></div></section><section><h2>9. 都市所有者管理</h2><p>都市の所有履歴を記録します。過去の個人実績は移転しません。</p><input id="cityName" placeholder="都市識別名"><select id="cityOwner"></select><button id="citySave">所有者を記録</button><p id="cityStatus" role="status"></p><div id="cityList"></div></section>
-<section><h2>10. 非公開クラウドバックアップ</h2><p>別の非公開GitHubリポジトリを使用します。トークンとパスフレーズは保存しません。取得したJSONは履歴の復元から手動で読み込んでください。</p><label>Private repository <input id="privateRepo" placeholder="owner/private-repo"></label><label>Token <input id="privateToken" type="password" autocomplete="off"></label><label>Passphrase <input id="privatePass" type="password" autocomplete="off"></label><button id="privateRead">最新バックアップ取得</button><button id="privateWrite">暗号化バックアップ保存</button><p id="privateStatus" role="status"></p></section><script src="js/analyzer.js?v=rc1"></script>
-<script src="js/database.js?v=rc1"></script>
-<script src="js/events.js?v=rc1"></script>
-<script src="js/analytics.js?v=rc1"></script>
-<script src="js/rewards.js?v=rc1"></script>
-<script src="js/motivation.js?v=rc1"></script>
-<script src="js/i18n.js?v=rc1"></script>
-<script src="js/cloud.js?v=rc1"></script>
-<script src="js/members.js?v=rc1"></script>
-<script src="js/restore.js?v=rc1"></script>
-<script src="js/cities.js?v=rc1"></script>
-<script src="js/dashboard.js?v=rc1"></script>
-<script src="js/publish.js?v=rc1"></script>
-<script src="js/private.js?v=rc1"></script>
+<section id="operations"><h2>運営ダッシュボード</h2><label>対象月 <input type="month" id="opsMonth"></label><button id="opsRefresh">更新</button> <label><input type="checkbox" id="opsDraft" checked> 要確認イベントを含む（暫定）</label><p id="opsStatus" role="status"></p><div id="opsSummary"></div><h3>月別推移・前月比較</h3><div id="opsTrend"></div><h3>イベント別参加率</h3><div id="opsEvents"></div><h3>個人分析</h3><label>名前 <input id="opsSearch"></label><label>参加率上限 (%) <input id="opsRate" type="number" min="0" max="100" value="100"></label><label>連続不参加 <input id="opsStreak" type="number" min="0" value="0"></label><div id="opsPlayers"></div><div id="opsDetail"></div><button id="opsReport">運営会議用レポートCSV</button></section><section id="history" data-localize><h2>5. イベント履歴</h2><p>端末内に解析結果を保存します。定期的にバックアップしてください。</p><label>Nation <input id="historyNation" value="385"></label> <label>同盟 <input id="historyAlliance" value="ROX"></label><div class="toolbar"><button class="primary-action" id="saveEvent">解析結果を保存</button></div><details class="advanced-panel"><summary>公開ページ・共有設定</summary><div class="toolbar"><button id="selectPublicProfiles">公開対象者を選択</button><div id="publicProfiles"></div><label>GitHub token (保存しません) <input id="cloudToken" type="password" autocomplete="off"></label><button class="caution-action" id="cloudPublish">クラウド公開（一般公開）</button><p id="cloudStatus" role="status"></p><button id="publishReport">公開用集計JSON</button><a href="member.html">Member Portal</a></div></details><details class="advanced-panel"><summary>端末バックアップ・復元</summary><div class="toolbar"><button id="historyBackup">履歴JSONバックアップ</button><label>バックアップ復元 <input id="historyRestore" type="file" accept=".json,application/json"></label></div></details><input id="historyFilter" placeholder="イベント・日付・同盟で検索"><p id="historyNotice" role="status" style="color:#86efac"></p><p id="historyStatus" role="status"></p><div id="historyList"></div></section>
+<section id="statistics" data-localize><h2>6. 統計ダッシュボード</h2><p>参加率は参加÷（参加＋不参加）。不明は分母から除外し、ID未確定者は個人集計から除外します。未掲載者を不参加とはみなしません。</p><div class="toolbar"><label>Nation 同盟 <input id="dashScope" value="385 ROX"></label><label>イベント <select id="dashType"><option value="">すべて</option><option>Polar</option><option>Frenzy</option><option>頂上戦争</option><option>鉄血のバトルフィールド</option><option>Wasteland</option><option>DOD</option><option>Void</option><option>グローバル覇権の争い</option></select></label><label>開始 <input type="date" id="dashFrom"></label><label>終了 <input type="date" id="dashTo"></label><label><input type="checkbox" id="dashDraft">要確認イベントを含む</label><label>並び順 <select id="dashSort"><option value="rate">参加率</option><option value="count">参加回数</option><option value="power">戦力</option></select></label><button id="dashRefresh">更新</button></div><div id="dashResults"></div></section>
+<section id="rewards" data-localize><h2>7. ROX Challenge / Hall of Fame</h2><p>参加すること自体を評価します。確定イベントのみ使用し、ID未確定者は個人実績から除外します。</p><div class="toolbar"><label>Nation 同盟 <input id="motScope" value="385 ROX"></label><label>対象月 <input type="month" id="motMonth"></label><label>目標参加率 (%) <input type="number" id="motTarget" min="1" max="100" value="60"></label><label><input type="checkbox" id="motDraft">要確認イベントをプレビュー</label><button id="motRefresh">更新</button><button id="motShare">成果画像 PNG</button></div><div id="motResults"></div></section>
+<section id="members"><h2>8. メンバーマスター / Member Master</h2><p>公開表示名はOCR辞書・過去のイベント・XPとは独立して管理します。</p><input id="memberNewName" placeholder="新規メンバー名"><button id="memberMasterAdd">手動登録</button><button id="memberMasterBulk">表示中のメンバーを一括保存</button><input id="memberMasterFilter" placeholder="名前で検索"><button id="memberMasterRefresh">更新</button><p id="memberMasterStatus" role="status"></p><div id="memberMasterList"></div></section><section id="cities"><h2>9. 都市所有者管理</h2><p>都市の所有履歴を記録します。過去の個人実績は移転しません。</p><input id="cityName" placeholder="都市識別名"><select id="cityOwner"></select><button id="citySave">所有者を記録</button><p id="cityStatus" role="status"></p><div id="cityList"></div></section>
+<section id="backup"><h2>10. 非公開クラウドバックアップ</h2><p>別の非公開GitHubリポジトリを使用します。トークンとパスフレーズは保存しません。取得したJSONは履歴の復元から手動で読み込んでください。</p><label>Private repository <input id="privateRepo" placeholder="owner/private-repo"></label><label>Token <input id="privateToken" type="password" autocomplete="off"></label><label>Passphrase <input id="privatePass" type="password" autocomplete="off"></label><button id="privateRead">最新バックアップ取得</button><button id="privateWrite">暗号化バックアップ保存</button><p id="privateStatus" role="status"></p></section><script src="js/analyzer.js?v=rc3"></script>
+<script src="js/database.js?v=rc3"></script>
+<script src="js/events.js?v=rc3"></script>
+<script src="js/analytics.js?v=rc3"></script>
+<script src="js/rewards.js?v=rc3"></script>
+<script src="js/motivation.js?v=rc3"></script>
+<script src="js/i18n.js?v=rc3"></script>
+<script src="js/cloud.js?v=rc3"></script>
+<script src="js/members.js?v=rc3"></script>
+<script src="js/restore.js?v=rc3"></script>
+<script src="js/cities.js?v=rc3"></script>
+<script src="js/dashboard.js?v=rc3"></script>
+<script src="js/publish.js?v=rc3"></script>
+<script src="js/private.js?v=rc3"></script>
 </body>
 </html>
