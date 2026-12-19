@@ -11,7 +11,7 @@
   if(rows.some(r=>r.length!==13))throw Error('CSV列数エラー');
   const players=data.map((r,i)=>({playerId:r.playerId&&!r.identityConflict?r.playerId:null,name:r.name,power:r.power,points:r.points,participation:rows[i+1][9],review:needs(r),auto:r.auto,sourceImages:rows[i+1][12]}));
   const ids=players.map(p=>p.playerId).filter(Boolean);if(new Set(ids).size!==ids.length)throw Error('プレイヤーIDが重複しています');
-  return {id:eventId(s,event,date),...s,event,date,savedAt:new Date().toISOString(),version:VERSION,players,rows,issues:[...issues],draft:players.some(p=>p.review||p.participation==='Unknown')||issues.length>0||!regressionProtected};
+  return {id:eventId(s,event,date),...s,event,date,savedAt:new Date().toISOString(),version:VERSION,players,rows,issues:[...issues],draft:(officialMembers()!==null&&officialMembers()!==data.length)||(officialParticipants()!==null&&officialParticipants()!==data.filter(r=>typeof r.points==='number').length)||(layout==='B'&&num(el('alliancePoints').value)!==null&&num(el('alliancePoints').value)!==data.reduce((sum,r)=>sum+(typeof r.points==='number'?r.points:0),0))||players.some(p=>p.review||p.participation==='Unknown')||issues.length>0||!regressionProtected};
  }
  function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=async()=>{try{await fn()}catch(e){status(e.message)}};return b}
  function exportEvent(e){const csv=e.rows.map(r=>r.map(x=>'"'+safeCell(x).replaceAll('"','""')+'"').join(',')).join('\r\n');downloadFile('\ufeff'+csv,'text/csv;charset=utf-8','aoz-history.csv')}
