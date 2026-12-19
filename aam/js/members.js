@@ -20,7 +20,7 @@ const AAMMembers=(()=>{
   if(!root.children.length)root.textContent='登録済みプレイヤーがありません。名前辞書に登録するかイベントを保存してください。';
  }
  const run=()=>refresh().catch(e=>el('memberMasterStatus').textContent=e.message);
- el('memberMasterAdd').onclick=async()=>{const name=el('memberNewName').value.trim();if(!name)return;const id=crypto.randomUUID();await AAMDB.updateMember(id,{names:[name],canonicalName:name,status:'active',publicAllowed:true});el('memberNewName').value='';run()};
+ el('memberMasterAdd').onclick=async()=>{try{const name=el('memberNewName').value.trim();if(!name)return;if(busy)throw Error('解析中は登録できません');if(dictionary.some(p=>p.name===name||p.aliases.includes(name)))throw Error('辞書に同名の登録があります');const id=newPlayerId();const next=validateDictionary([...dictionary,{id,name}]);localStorage.setItem(DICT_KEY,JSON.stringify(next));dictionary=next;renderDictionary();await AAMDB.updateMember(id,{names:[name],canonicalName:name,status:'active',publicAllowed:true});el('memberNewName').value='';run();window.dispatchEvent(new Event('aam-member-changed'))}catch(e){el('memberMasterStatus').textContent=e.message}};
  el('memberMasterBulk').onclick=async()=>{try{await AAMDB.updateMembers([...el('memberMasterList').children].filter(x=>x.memberFields).map(x=>x.memberFields()));el('memberMasterStatus').textContent='✓ 一括保存しました'}catch(e){el('memberMasterStatus').textContent=e.message}};
  el('memberMasterRefresh').onclick=run;el('memberMasterFilter').oninput=run;window.addEventListener('aam-history-changed',run);run();
  return {names,allowed:async()=>new Set((await AAMDB.all('players')).filter(p=>p.publicAllowed===false).map(p=>p.id))};
