@@ -165,6 +165,9 @@ DICT：辞書補正 / NAME IMG：名前画像一致
 <div id="previewContent"></div>
 </div>
 
+<section><h2>5. イベント履歴</h2><p>端末内に解析結果を保存します。定期的にバックアップしてください。</p><label>Nation <input id="historyNation" value="385"></label> <label>同盟 <input id="historyAlliance" value="ROX"></label><div class="toolbar"><button id="saveEvent">解析結果を保存</button><button id="historyBackup">履歴JSONバックアップ</button></div><input id="historyFilter" placeholder="イベント・日付・同盟で検索"><p id="historyStatus" role="status"></p><div id="historyList"></div></section>
 <script src="js/analyzer.js"></script>
+<script src="js/database.js"></script>
+<script src="js/events.js"></script>
 </body>
 </html>
