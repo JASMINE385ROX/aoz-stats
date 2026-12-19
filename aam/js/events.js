@@ -21,6 +21,7 @@
   const rows=e.players.map(p=>({...p}));const original=e.rows.map(r=>[...r]);
   const note=document.createElement('p');note.textContent='名前・戦力・得点を確認してください。正式IDは名前変更時に解除します。';panel.append(note);
   const controls=[];
+  panel.append(button('表示全行を確認済みにする',()=>{if(confirm('全行の名前・戦力・得点を実際に確認しましたか？ 未認識値や公式値の不一致は解除されません。'))for(const c of controls)c.checked.checked=true;}));
   for(const [i,p] of rows.entries()){
    const line=document.createElement('div');line.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:8px 0';
    const name=document.createElement('input');name.value=p.name;name.setAttribute('aria-label','名前 '+(i+1));
@@ -43,7 +44,7 @@
    const count=rows.filter(p=>p.participation==='Participated').length;
    if(expected(2)!==null&&expected(2)!==count)reasons.push('公式参加者数不一致');
    if(expected(3)!==null&&expected(3)!==rows.length)reasons.push('公式メンバー数不一致');
-   if(expected(5)!==null&&expected(5)!==rows.reduce((n,p)=>n+(typeof p.points==='number'?p.points:0),0))reasons.push('公式ポイント不一致');
+   const sum=rows.reduce((n,p)=>n+(typeof p.points==='number'?p.points:0),0);if(expected(5)!==null&&expected(5)!==sum)reasons.push('公式ポイント不一致（公式 '+expected(5)+' / 集計 '+sum+' / 差 '+(sum-expected(5))+'）');
    if(rows.some(p=>p.review))reasons.push('要確認行 '+rows.filter(p=>p.review).length+'件');
    const ids=rows.map(p=>p.playerId).filter(Boolean);if(new Set(ids).size!==ids.length)reasons.push('ID重複');
    if(!reasons.length&&!confirm('全行と公式数値を確認し、過去の診断警告も確認済みとしてイベントを確定しますか？'))return;
@@ -61,7 +62,7 @@
    const count=e.players.filter(p=>p.participation==='Participated').length;
    const unknown=e.players.filter(p=>p.participation==='Unknown').length;
    s.textContent=e.date+' / '+e.event+' / '+e.nation+' '+e.alliance+' / '+count+'/'+e.players.length+'人 / 不明 '+unknown+' / '+(e.draft?'要確認':'保存済み');
-   d.append(s);if(e.draft){const warning=document.createElement('p');warning.textContent='要確認理由：'+(e.reasons?.join(' / ')||'旧版保存データ：解析結果を再確認してください');d.append(warning)}
+   d.append(s);if(e.draft){const warning=document.createElement('p');warning.textContent='要確認理由：'+(e.reasons?.join(' / ')||'旧版保存データ：解析結果を再確認してください');d.append(warning);const raw=String(e.rows?.[1]?.[5]??'').replaceAll(',','').trim();if(/^\d+$/.test(raw)){const sum=e.players.reduce((n,p)=>n+(typeof p.points==='number'?p.points:0),0);const info=document.createElement('p');info.textContent='公式ポイント '+Number(raw).toLocaleString()+' / 個人合計 '+sum.toLocaleString()+' / 差 '+(sum-Number(raw)).toLocaleString();d.append(info)}}
    const p=document.createElement('pre');p.textContent=e.players.map(p=>[p.name,p.power??'?',p.points??'?',p.participation,p.review?'要確認':''].join(' | ')).join('\n');d.append(p);
    d.append(button('編集・確定',()=>{if(!d.querySelector('[aria-label="名前 1"]'))editSaved(e,d)}),button('CSV出力',()=>exportEvent(e)),button('削除',async()=>{if(confirm('このイベント履歴を削除しますか？')){await AAMDB.remove('events',e.id);await refresh();window.dispatchEvent(new Event('aam-history-changed'))}}));root.append(d);
   }
