@@ -204,3 +204,27 @@ textarea{width:100%;min-height:100px}
 .tableWrap td:nth-child(8){grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
 .tableWrap td button{font-size:13px;min-height:36px}
 @media(max-width:600px){.tableWrap tr{grid-template-columns:32px 36px minmax(0,1fr) minmax(0,1fr)}.tableWrap td:nth-child(3){grid-column:3/-1}.tableWrap td:nth-child(4){grid-column:1/3}.tableWrap td:nth-child(5){grid-column:3/-1}}
+
+/* RC3 navigation and touch-first layout */
+body{max-width:1240px;margin:0 auto;padding:16px;font-size:15px;line-height:1.55}
+h1{font-size:clamp(23px,4vw,32px);letter-spacing:-.025em}
+h2{font-size:20px}h3{font-size:16px;margin:18px 0 8px}
+section{padding:18px;margin:16px 0;border:1px solid #34445b;scroll-margin-top:90px}
+button{min-height:44px;font-size:14px;padding:9px 14px;background:#334b6d;white-space:normal}
+button.primary-action{background:#2563eb;font-weight:700;padding-inline:22px}
+button.caution-action{background:#783f32}
+input,select{min-height:42px}input[type=checkbox]{min-height:0;width:20px;height:20px}
+a{color:#a5caff}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}
+.app-subtitle{color:var(--muted)}
+.aam-nav{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow:auto;background:var(--bg);padding:8px 0;scrollbar-width:thin}
+.aam-nav a,.step-grid a{display:block;text-decoration:none;border:1px solid #475569;border-radius:8px;padding:10px 14px;background:var(--panel);white-space:nowrap}
+.step-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.step-grid a{white-space:normal;background:var(--field)}.step-grid b{display:block;color:#93c5fd;font-size:22px}
+.quick-guide p{color:var(--muted);font-size:13px}
+.advanced-panel{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.advanced-panel summary{font-weight:600}
+.stat{padding:12px}.stat small,small{font-size:12px}
+#opsPlayers,#opsDetail,#dashResults{overflow-x:auto}
+#portalProfiles details,#historyList details{border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0}
+#portalProfiles summary,#historyList summary{overflow-wrap:anywhere}
+@media(max-width:600px){body{padding:10px}section{padding:12px}.step-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.toolbar{gap:6px}.toolbar label{max-width:100%}.aam-nav a{padding:10px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
