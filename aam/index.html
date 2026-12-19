@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AOZ Image Analyzer V2.7</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<link rel="stylesheet" href="css/analyzer.css">
+<link rel="stylesheet" href="css/analyzer.css?v=beta4.2">
 </head>
 <body>
 <label>Language / 言語 <select id="uiLanguage"><option value="ja">日本語</option><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option><option value="pt">Português</option><option value="ru">Русский</option><option value="tr">Türkçe</option><option value="ko">한국어</option><option value="zh">简体中文</option><option value="he">עברית</option><option value="da">Dansk</option><option value="pl">Polski</option><option value="it">Italiano</option><option value="ar">العربية</option></select></label>
@@ -170,18 +170,18 @@ DICT：辞書補正 / NAME IMG：名前画像一致
 <section data-localize><h2>6. 統計ダッシュボード</h2><p>参加率は参加÷（参加＋不参加）。不明は分母から除外し、ID未確定者は個人集計から除外します。未掲載者を不参加とはみなしません。</p><div class="toolbar"><label>Nation 同盟 <input id="dashScope" value="385 ROX"></label><label>イベント <select id="dashType"><option value="">すべて</option><option>Polar</option><option>Frenzy</option><option>頂上戦争</option><option>鉄血のバトルフィールド</option><option>Wasteland</option><option>DOD</option><option>Void</option><option>グローバル覇権の争い</option></select></label><label>開始 <input type="date" id="dashFrom"></label><label>終了 <input type="date" id="dashTo"></label><label><input type="checkbox" id="dashDraft">要確認イベントを含む</label><label>並び順 <select id="dashSort"><option value="rate">参加率</option><option value="count">参加回数</option><option value="power">戦力</option></select></label><button id="dashRefresh">更新</button></div><div id="dashResults"></div></section>
 <section data-localize><h2>7. ROX Challenge / Hall of Fame</h2><p>参加すること自体を評価します。確定イベントのみ使用し、ID未確定者は個人実績から除外します。</p><div class="toolbar"><label>Nation 同盟 <input id="motScope" value="385 ROX"></label><label>対象月 <input type="month" id="motMonth"></label><label>目標参加率 (%) <input type="number" id="motTarget" min="1" max="100" value="60"></label><label><input type="checkbox" id="motDraft">要確認イベントをプレビュー</label><button id="motRefresh">更新</button><button id="motShare">成果画像 PNG</button></div><div id="motResults"></div></section>
 <section><h2>8. メンバーマスター / Member Master</h2><p>公開表示名はOCR辞書・過去のイベント・XPとは独立して管理します。</p><input id="memberNewName" placeholder="新規メンバー名"><button id="memberMasterAdd">手動登録</button><button id="memberMasterBulk">表示中のメンバーを一括保存</button><input id="memberMasterFilter" placeholder="名前で検索"><button id="memberMasterRefresh">更新</button><p id="memberMasterStatus" role="status"></p><div id="memberMasterList"></div></section><section><h2>9. 都市所有者管理</h2><p>都市の所有履歴を記録します。過去の個人実績は移転しません。</p><input id="cityName" placeholder="都市識別名"><select id="cityOwner"></select><button id="citySave">所有者を記録</button><p id="cityStatus" role="status"></p><div id="cityList"></div></section>
-<script src="js/analyzer.js"></script>
-<script src="js/database.js"></script>
-<script src="js/events.js"></script>
-<script src="js/analytics.js"></script>
-<script src="js/rewards.js"></script>
-<script src="js/motivation.js"></script>
-<script src="js/i18n.js"></script>
-<script src="js/cloud.js"></script>
-<script src="js/members.js"></script>
-<script src="js/restore.js"></script>
-<script src="js/cities.js"></script>
-<script src="js/dashboard.js"></script>
-<script src="js/publish.js"></script>
+<script src="js/analyzer.js?v=beta4.2"></script>
+<script src="js/database.js?v=beta4.2"></script>
+<script src="js/events.js?v=beta4.2"></script>
+<script src="js/analytics.js?v=beta4.2"></script>
+<script src="js/rewards.js?v=beta4.2"></script>
+<script src="js/motivation.js?v=beta4.2"></script>
+<script src="js/i18n.js?v=beta4.2"></script>
+<script src="js/cloud.js?v=beta4.2"></script>
+<script src="js/members.js?v=beta4.2"></script>
+<script src="js/restore.js?v=beta4.2"></script>
+<script src="js/cities.js?v=beta4.2"></script>
+<script src="js/dashboard.js?v=beta4.2"></script>
+<script src="js/publish.js?v=beta4.2"></script>
 </body>
 </html>
