@@ -12,11 +12,14 @@ const AAMMembers=(()=>{
    const label=document.createElement('span');label.textContent=registered;
    const input=document.createElement('input');input.value=p.displayName||'';input.placeholder='未設定：ゲーム内名称';input.maxLength=80;input.setAttribute('aria-label',registered+' 公開表示名');
    const b=document.createElement('button');b.textContent='保存';b.onclick=async()=>{try{await AAMDB.setDisplayName(p.id,input.value.trim());el('memberMasterStatus').textContent='✓ 公開表示名を保存しました';window.dispatchEvent(new Event('aam-member-changed'))}catch(e){el('memberMasterStatus').textContent=e.message}};
-   line.append(label,input,b);root.append(line);
+   const state=document.createElement('select');state.setAttribute('aria-label',registered+' 在籍状態');for(const [v,t] of [['active','在籍'],['inactive','休止'],['left','脱退'],['transferred','移籍']]){const o=document.createElement('option');o.value=v;o.textContent=t;state.append(o)}state.value=p.status||'active';
+   const privacy=document.createElement('input');privacy.type='checkbox';privacy.checked=p.publicAllowed!==false;const pl=document.createElement('label');pl.append(privacy,'公開候補に含める');
+   b.onclick=async()=>{try{await AAMDB.updateMember(p.id,{displayName:input.value.trim(),status:state.value,publicAllowed:privacy.checked});el('memberMasterStatus').textContent='✓ メンバー設定を保存しました';window.dispatchEvent(new Event('aam-member-changed'))}catch(e){el('memberMasterStatus').textContent=e.message}};
+   line.append(label,input,state,pl,b);root.append(line);
   }
   if(!root.children.length)root.textContent='登録済みプレイヤーがありません。名前辞書に登録するかイベントを保存してください。';
  }
  const run=()=>refresh().catch(e=>el('memberMasterStatus').textContent=e.message);
  el('memberMasterRefresh').onclick=run;el('memberMasterFilter').oninput=run;window.addEventListener('aam-history-changed',run);run();
- return {names};
+ return {names,allowed:async()=>new Set((await AAMDB.all('players')).filter(p=>p.publicAllowed===false).map(p=>p.id))};
 })();
