@@ -1,9 +1,10 @@
- 
+
 <!doctype html>
 <html lang="ja">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AOZ Analyzer V4.1</title>
+<title>AOZ Analyzer V4.3</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <style>
 body{background:#101827;color:#eef4ff;font:16px system-ui;margin:16px}
@@ -19,8 +20,10 @@ small{color:#a5b4c8}
 .warn{color:#fbbf24}
 pre{white-space:pre-wrap;max-height:220px;overflow:auto}
 </style>
+</head>
+<body>
 
-<h1>AOZ Analyzer V4.1</h1>
+<h1>AOZ Analyzer V4.3</h1>
 
 <section>
 <h2>1. 動画を選択</h2>
@@ -42,10 +45,17 @@ pre{white-space:pre-wrap;max-height:220px;overflow:auto}
 <h2>3. 集計結果</h2>
 <small>--：不参加 / 0：参加・得点なし / 空欄：未認識</small>
 <p id="summary"></p>
+<p id="warning" class="warn"></p>
 <div style="overflow:auto">
 <table>
 <thead>
-<tr><th>Player</th><th>Power</th><th>Points</th><th>削除</th></tr>
+<tr>
+<th>No.</th>
+<th>Player</th>
+<th>Power</th>
+<th>Points</th>
+<th>削除</th>
+</tr>
 </thead>
 <tbody id="rows"></tbody>
 </table>
@@ -67,7 +77,12 @@ const $=id=>document.getElementById(id);
 const v=$('v');
 const canvas=document.createElement('canvas');
 const ctx=canvas.getContext('2d',{willReadFrequently:true});
-let data=[],cancel=false,busy=false,url;
+
+let data=[];
+let cancel=false;
+let busy=false;
+let url;
+let autoAbsent=0;
 
 const fields={
  event:'イベント',
@@ -118,14 +133,18 @@ function waitEvent(el,name,ms=12000){
 
 async function seek(t){
  v.pause();
+
  if(Math.abs(v.currentTime-t)>.015||v.seeking){
  const p=waitEvent(v,'seeked');
  v.currentTime=t;
  await p;
  }
+
  await delay(200);
+
  if(v.seeking)await waitEvent(v,'seeked');
  if(v.readyState<2)await waitEvent(v,'loadeddata');
+
  canvas.width=v.videoWidth;
  canvas.height=v.videoHeight;
  ctx.drawImage(v,0,0);
@@ -135,15 +154,28 @@ function crop(x,y,w,h,scale=2){
  let c=document.createElement('canvas');
  c.width=Math.round(canvas.width*w*scale);
  c.height=Math.round(canvas.height*h*scale);
+
  let g=c.getContext('2d');
- g.drawImage(canvas,canvas.width*x,canvas.height*y,
- canvas.width*w,canvas.height*h,0,0,c.width,c.height);
+
+ g.drawImage(canvas,
+ canvas.width*x,
+ canvas.height*y,
+ canvas.width*w,
+ canvas.height*h,
+ 0,0,c.width,c.height);
+
  let im=g.getImageData(0,0,c.width,c.height);
+
  for(let i=0;i<im.data.length;i+=4){
- let a=im.data[i]*.299+im.data[i+1]*.587+im.data[i+2]*.114;
+ let a=im.data[i]*.299+
+ im.data[i+1]*.587+
+ im.data[i+2]*.114;
+
  let b=a>145?0:255;
+
  im.data[i]=im.data[i+1]=im.data[i+2]=b;
  }
+
  g.putImageData(im,0,0);
  return c;
 }
@@ -155,119 +187,272 @@ function number(s){
 
 function point(s){
  s=String(s).trim();
- return /^[-—–−ー\s]+$/.test(s)&&s?'--':number(s);
+
+ if(s&&/^[-—–−ー_\s]+$/.test(s)){
+ return '--';
+ }
+
+ return number(s);
 }
 
 function norm(s){
  return s.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 }
 
-function addRow(n,p,s){
+function addRow(n,p,s,t){
  if(!n||p===null)return;
- let found=data.find(r=>norm(r.name)===norm(n)||r.power===p);
+
+ let found=data.find(r=>
+ norm(r.name)===norm(n)||
+ r.power===p
+ );
+
  if(found){
- if(s!==null&&found.points===null)found.points=s;
- else if(s!==null&&found.points!==s)found.conflict=true;
- if(found.power!==p)found.conflict=true;
+
+ if(s!==null&&found.points===null){
+ found.points=s;
+ }
+ else if(s!==null&&found.points!==s){
+ found.conflict=true;
+ }
+
+ if(found.power!==p){
+ found.conflict=true;
+ }
+
  return;
  }
- data.push({name:n,power:p,points:s,conflict:false});
+
+ data.push({
+ name:n,
+ power:p,
+ points:s,
+ conflict:false,
+ time:t,
+ inferred:false
+ });
+}
+
+function autoFillAbsent(){
+
+ autoAbsent=0;
+
+ let boundary=data.findIndex(r=>
+ r.points==='--'&&!r.conflict
+ );
+
+ if(boundary<0)return;
+
+ let contradictions=0;
+
+ for(let i=boundary;i<data.length;i++){
+
+ let r=data[i];
+
+ if(r.points===null){
+ r.points='--';
+ r.inferred=true;
+ autoAbsent++;
+ }
+
+ else if(typeof r.points==='number'){
+ contradictions++;
+ r.conflict=true;
+ }
+ }
+
+ if(contradictions>0){
+ $('warning').textContent=
+ '注意：不参加者より後に得点者が検出されました。検出順を確認してください。';
+ }
+
+ $('log').textContent+=
+ '\n不参加自動補完：'+autoAbsent+'人\n';
 }
 
 function summary(){
- let positive=data.filter(r=>typeof r.points==='number'&&r.points>0).length;
- let zero=data.filter(r=>r.points===0).length;
- let absent=data.filter(r=>r.points==='--').length;
- let unknown=data.filter(r=>r.points===null||r.conflict).length;
+
+ let positive=data.filter(r=>
+ typeof r.points==='number'&&r.points>0
+ ).length;
+
+ let zero=data.filter(r=>
+ r.points===0
+ ).length;
+
+ let absent=data.filter(r=>
+ r.points==='--'
+ ).length;
+
+ let unknown=data.filter(r=>
+ r.points===null||r.conflict
+ ).length;
+
+ let official=Number($('participants').value);
+
  $('summary').textContent=
- `検出 ${data.length}人 / 得点あり ${positive}人 / 0点 ${zero}人 / 不参加 ${absent}人 / 要確認 ${unknown}人 / 検出参加者 ${positive+zero}人 / 公式参加者 ${$('participants').value||'未認識'}`;
+ `検出 ${data.length}人 / `+
+ `得点あり ${positive}人 / `+
+ `0点 ${zero}人 / `+
+ `不参加 ${absent}人 / `+
+ `要確認 ${unknown}人 / `+
+ `公式参加者 ${$('participants').value||'未認識'}人 / `+
+ `自動補完 ${autoAbsent}人`;
+
+ if(official>0&&positive+zero!==official){
+ $('warning').textContent=
+ `公式参加者との差：${official-positive-zero}人。読み取り結果を確認してください。`;
+ }
 }
 
 function render(){
+
  const body=$('rows');
  body.replaceChildren();
- data.sort((a,b)=>
- (typeof b.points==='number'?b.points:b.points==='--'?-1:-2)-
- (typeof a.points==='number'?a.points:a.points==='--'?-1:-2));
- for(const r of data){
+
+ // データを並べ替えず、動画内の検出順を保持
+ data.forEach((r,index)=>{
+
  let tr=document.createElement('tr');
- if(r.points===null||r.conflict)tr.className='warn';
+
+ if(r.points===null||r.conflict){
+ tr.className='warn';
+ }
+
+ let no=document.createElement('td');
+ no.textContent=index+1;
+ tr.append(no);
+
  for(const k of ['name','power','points']){
+
  let td=document.createElement('td');
  let i=document.createElement('input');
+
  i.value=r[k]??'';
  i.placeholder='未認識';
+
  i.onchange=()=>{
- r[k]=k==='name'?i.value:k==='points'?point(i.value):number(i.value);
+
+ r[k]=k==='name'?
+ i.value:
+ k==='points'?
+ point(i.value):
+ number(i.value);
+
+ if(k==='points'){
+ r.inferred=false;
+ }
+
  summary();
  };
+
  td.append(i);
  tr.append(td);
  }
+
  let td=document.createElement('td');
  let b=document.createElement('button');
+
  b.textContent='×';
+
  b.onclick=()=>{
  data=data.filter(x=>x!==r);
  render();
  };
+
  td.append(b);
  tr.append(td);
  body.append(tr);
- }
+ });
+
  summary();
 }
 
 function lines(d){
+
  return (d.lines||[]).map(l=>({
  text:l.text.trim(),
  y:(l.bbox.y0+l.bbox.y1)/2
- })).filter(l=>l.text).sort((a,b)=>a.y-b.y);
+ }))
+ .filter(l=>l.text)
+ .sort((a,b)=>a.y-b.y);
 }
 
 async function header(w){
- let a=await w.recognize(crop(.12,0,.76,.12));
+
+ let a=await w.recognize(
+ crop(.12,0,.76,.12)
+ );
+
  let text=a.data.text;
+
  $('log').textContent+='HEADER '+text+'\n';
 
- if(/極地|遠征|Polar/i.test(text))
+ if(/極地|遠征|Polar/i.test(text)){
  $('event').value='Polar';
- else if(/激戦|Frenzy/i.test(text))
+ }
+ else if(/激戦|Frenzy/i.test(text)){
  $('event').value='Frenzy';
+ }
 
- let m=text.match(/(20\d{2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})\s+(\d{1,2})\s*[:：]\s*(\d{2})/);
+ let m=text.match(
+ /(20\d{2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})\s+(\d{1,2})\s*[:：]\s*(\d{2})/
+ );
 
- if(m)$('date').value=
+ if(m){
+ $('date').value=
  `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')} ${m[4].padStart(2,'0')}:${m[5]}`;
+ }
 
  for(const [k,x] of [
  ['participants',.20],
  ['rank',.43],
  ['alliancePoints',.64]
  ]){
- let d=await w.recognize(crop(x,.146,.17,.03));
+
+ let d=await w.recognize(
+ crop(x,.146,.17,.03)
+ );
+
  let n=number(d.data.text);
+
  if(n!==null)$(k).value=n;
  }
 }
 
 $('start').onclick=async()=>{
+
  if(busy||!v.src)return;
+
  busy=true;
  cancel=false;
+ autoAbsent=0;
+
  $('start').disabled=true;
  $('file').disabled=true;
  $('bar').value=0;
+ $('warning').textContent='';
+
  data=[];
- for(const k in fields)$(k).value='';
+
+ for(const k in fields){
+ $(k).value='';
+ }
+
  $('log').textContent='';
  render();
+
  let w,h;
 
  try{
- if(v.readyState<2)await waitEvent(v,'loadeddata');
- if(!Number.isFinite(v.duration))
+
+ if(v.readyState<2){
+ await waitEvent(v,'loadeddata');
+ }
+
+ if(!Number.isFinite(v.duration)){
  throw Error('動画の長さを取得できません');
+ }
 
  $('status').textContent='OCR準備中';
 
@@ -276,63 +461,106 @@ $('start').onclick=async()=>{
 
  await seek(.1);
  await header(h);
+
  await h.terminate();
  h=null;
 
- await w.setParameters({tessedit_pageseg_mode:'11'});
+ await w.setParameters({
+ tessedit_pageseg_mode:'11'
+ });
 
  for(let t=.1;t<v.duration&&!cancel;t+=1){
+
  await seek(t);
 
- let left=await w.recognize(crop(.24,.22,.40,.75));
- let right=await w.recognize(crop(.65,.22,.23,.75));
+ let left=await w.recognize(
+ crop(.24,.22,.40,.75)
+ );
+
+ let right=await w.recognize(
+ crop(.65,.22,.23,.75)
+ );
 
  let L=lines(left.data);
  let R=lines(right.data);
 
  $('log').textContent+=
- `\n--- ${t.toFixed(1)} sec (actual ${v.currentTime.toFixed(2)}) ---\n${left.data.text}\nPOINTS:\n${right.data.text}\n`;
+ `\n--- ${t.toFixed(1)} sec ---\n`+
+ left.data.text+
+ '\nPOINTS:\n'+right.data.text+'\n';
 
  for(let i=1;i<L.length;i++){
+
  let p=L[i].text.match(/\d[\d,. ]{5,}\d/);
+
  if(!p)continue;
+
  let power=number(p[0]);
+
  if(power===null||power<1000000)continue;
 
  let n=L[i-1];
+
  if(!/[a-zA-Z]/.test(n.text)||
- L[i].y-n.y>canvas.height*.09*2)continue;
+ L[i].y-n.y>canvas.height*.09*2){
+ continue;
+ }
 
  let center=(n.y+L[i].y)/2;
+
  let candidates=R.filter(q=>
  Math.abs(q.y-center)<canvas.height*.035*2
  ).sort((a,b)=>
- Math.abs(a.y-center)-Math.abs(b.y-center));
+ Math.abs(a.y-center)-Math.abs(b.y-center)
+ );
 
  let s=null;
- if(candidates.length)s=point(candidates[0].text);
 
- addRow(n.text,power,s);
+ if(candidates.length){
+ s=point(candidates[0].text);
+ }
+
+ addRow(n.text,power,s,t);
  }
 
  $('bar').value=t/v.duration;
+
  $('status').textContent=
  `解析中 ${t.toFixed(1)} / ${v.duration.toFixed(1)} 秒`;
+
  render();
  }
 
- if(!cancel)$('bar').value=1;
- $('status').textContent=cancel?
- '停止しました':'解析完了。結果を確認してください。';
+ if(!cancel){
+
+ $('status').textContent='不参加者を自動判定中';
+
+ autoFillAbsent();
+
+ $('bar').value=1;
+
+ $('status').textContent=
+ '解析完了。不参加者 '+autoAbsent+'人を自動補完しました。';
+
+ }else{
+
+ $('status').textContent='停止しました';
+
+ }
 
  }catch(e){
+
  $('status').textContent='エラー: '+e.message;
+
  }finally{
+
  if(w)await w.terminate();
  if(h)await h.terminate();
+
  busy=false;
  $('start').disabled=false;
  $('file').disabled=false;
+
  render();
  }
 };
@@ -340,140 +568,87 @@ $('start').onclick=async()=>{
 $('stop').onclick=()=>cancel=true;
 
 $('add').onclick=()=>{
- data.push({name:'',power:null,points:null});
+
+ data.push({
+ name:'',
+ power:null,
+ points:null,
+ conflict:false,
+ inferred:false
+ });
+
  render();
 };
 
 function matrix(){
+
  return [
- ['Event','Date','Participants','AllianceRank','AlliancePoints',
- 'Player','Power','Points','Participation','Review'],
+ [
+ 'Event',
+ 'Date',
+ 'Participants',
+ 'AllianceRank',
+ 'AlliancePoints',
+ 'Player',
+ 'Power',
+ 'Points',
+ 'Participation',
+ 'Review',
+ 'AutoFilled'
+ ],
+
  ...data.map(r=>[
  ...Object.keys(fields).map(k=>$(k).value),
- r.name,r.power??'',r.points??'',
- r.conflict||r.points===null?'Unknown':
- r.points==='--'?'Absent':'Participated',
- r.conflict||r.points===null?'YES':''
+ r.name,
+ r.power??'',
+ r.points??'',
+ r.conflict||r.points===null?
+ 'Unknown':
+ r.points==='--'?
+ 'Absent':
+ 'Participated',
+ r.conflict||r.points===null?'YES':'',
+ r.inferred?'YES':''
  ])
  ];
 }
 
 $('csv').onclick=()=>{
- let s=matrix().map(r=>r.map(x=>
+
+ let s=matrix().map(r=>
+ r.map(x=>
  '"'+String(x).replaceAll('"','""')+'"'
- ).join(',')).join('\r\n');
+ ).join(',')
+ ).join('\r\n');
+
  let a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob(
- ['\ufeff',s],{type:'text/csv'}
- ));
+
+ a.href=URL.createObjectURL(
+ new Blob(['\ufeff',s],{type:'text/csv'})
+ );
+
  a.download='aoz-event.csv';
  a.click();
 };
 
 $('copy').onclick=async()=>{
+
  try{
+
  await navigator.clipboard.writeText(
  matrix().map(r=>r.join('\t')).join('\n')
  );
+
  $('status').textContent='コピーしました';
+
  }catch(e){
+
  alert('コピーできませんでした。CSV保存をお試しください。');
+
  }
 };
 
 render();
 </script>
- 
-<script>
-// AOZ Analyzer V4.2
-document.title='AOZ Analyzer V4.2';
-document.querySelector('h1').textContent='AOZ Analyzer V4.2';
-
-const originalRender=render;
-const originalStart=$('start').onclick;
-
-// 動画内の検出順を維持
-render=function(){
- const order=data.slice();
- originalRender();
- data=order;
-};
-
-// 解析完了後に不参加を自動判定
-$('start').onclick=async function(){
- if(busy||!v.src)return;
-
- await originalStart();
-
- if(cancel||!$('status').textContent.startsWith('解析完了'))return;
-
- const official=Number($('participants').value);
- const firstAbsent=data.findIndex(r=>
- r.points==='--'&&!r.conflict
- );
-
- const validCount=Number.isInteger(official)
- &&official>0&&official<=data.length;
-
- let boundary=firstAbsent;
-
- if(validCount){
- const contradiction=data.some((r,i)=>
- (i<official&&r.points==='--')||
- (i>=official&&typeof r.points==='number')
- );
-
- if(contradiction){
- $('status').textContent=
- '要確認：参加者数とランキング順が一致しません';
- return;
- }
-
- if(firstAbsent>=official){
- boundary=official;
- }
- }
-
- if(boundary>=0){
- const contradiction=data.slice(boundary).some(r=>
- typeof r.points==='number'
- );
-
- if(contradiction){
- $('status').textContent=
- '要確認：不参加者より下に得点者がいます';
- return;
- }
-
- for(let i=boundary;i<data.length;i++){
- if(data[i].points===null){
- data[i].points='--';
- }
- }
- }
-
- render();
-
- const participated=data.filter(r=>
- typeof r.points==='number'&&!r.conflict
- ).length;
-
- const absent=data.filter(r=>
- r.points==='--'&&!r.conflict
- ).length;
-
- const unknown=data.filter(r=>
- r.points===null||r.conflict
- ).length;
-
- $('status').textContent=
- `解析完了：参加 ${participated}人 / 不参加 ${absent}人 / 要確認 ${unknown}人`;
-
- if(validCount&&participated!==official){
- $('status').textContent+=
- ` / 公式参加者との差 ${official-participated}人`;
- }
-};
-</script>
-
+</body>
 </html>
