@@ -7,7 +7,7 @@
  for(const key of ['events','players','cities']){if(!Array.isArray(p[key])||p[key].some(r=>!r||typeof r.id!=='string'||!r.id)||new Set(p[key].map(r=>r.id)).size!==p[key].length)throw Error('不正なデータ: '+key)}
  for(const e of p.events){if(!['nation','alliance','event','date'].every(k=>typeof e[k]==='string')||typeof e.draft!=='boolean'||!Array.isArray(e.players)||!Array.isArray(e.rows)||e.rows.length!==e.players.length+1||e.rows.some(r=>!Array.isArray(r)||r.length!==13)||e.players.some(x=>!x||typeof x.name!=='string'||!['Participated','Absent','Unknown'].includes(x.participation)))throw Error('イベント形式が不正です')}
  if(p.players.some(x=>!Array.isArray(x.names)||x.names.some(n=>typeof n!=='string')))throw Error('メンバー形式が不正です');
- if(!confirm('現在の履歴・メンバー・都市データを置き換えます。先にバックアップを保存してください。復元するイベント '+p.events.length+'件、メンバー '+p.players.length+'人。続行しますか？'))return;
- await AAMDB.restore(p);status.textContent='✓ バックアップ復元完了';window.dispatchEvent(new Event('aam-history-changed'));
+ const restoredDictionary=p.dictionary===undefined?null:validateDictionary(p.dictionary);if(restoredDictionary&&restoredDictionary.length!==p.dictionary.length)throw Error('辞書形式が不正です');if(!confirm('現在の履歴・メンバー・都市データを置き換えます。先にバックアップを保存してください。復元するイベント '+p.events.length+'件、メンバー '+p.players.length+'人。続行しますか？'))return;
+ await AAMDB.restore(p);if(restoredDictionary){localStorage.setItem(DICT_KEY,JSON.stringify(restoredDictionary));dictionary=restoredDictionary;renderDictionary();}status.textContent='✓ バックアップ復元完了';window.dispatchEvent(new Event('aam-history-changed'));
  }catch(e){status.textContent='復元失敗：'+e.message}finally{input.value=''}};
 })();
