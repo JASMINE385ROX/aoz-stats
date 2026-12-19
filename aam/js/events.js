@@ -75,5 +75,6 @@
  }catch(e){notice('');status('保存失敗：'+e.message)}};
  el('historyFilter').oninput=()=>refresh().catch(e=>status(e.message));
  el('historyBackup').onclick=async()=>{try{const payload={schema:1,events:await AAMDB.all('events'),players:await AAMDB.all('players'),cities:await AAMDB.all('cities')};downloadFile(JSON.stringify(payload,null,2),'application/json','aam-history.json')}catch(e){status(e.message)}};
+ window.addEventListener('aam-history-changed',()=>refresh().catch(e=>status(e.message)));
  refresh().catch(e=>status('履歴読み込み失敗：'+e.message));
 })();
