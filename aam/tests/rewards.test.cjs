@@ -1,0 +1,11 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const ctx=vm.createContext({});vm.runInContext(fs.readFileSync('aam/js/rewards.js','utf8')+'\nthis.rewards=AAMRewards;',ctx);
+const calc=ctx.rewards.calculate;
+const event=(i,participation,id='p1')=>({id:String(i),date:'2026-12-'+String(i).padStart(2,'0'),players:[{playerId:id,name:'Test',participation}]});
+test('zero participation and unknown are excluded from denominator',()=>{const r=calc([event(1,'Participated'),event(2,'Absent'),event(3,'Unknown')],'2026-12');assert.equal(r.rate,50);assert.equal(r.people[0].xp,100)});
+test('three consecutive participations earn streak and monthly bonuses',()=>{const r=calc([1,2,3].map(i=>event(i,'Participated')),'2026-12');assert.equal(r.people[0].xp,1050);assert.equal(r.people[0].level,2)});
+test('unlinked participants count toward team only',()=>{const r=calc([event(1,'Participated',null)],'2026-12');assert.equal(r.rate,100);assert.equal(r.people.length,0)});
+test('comeback after three absences',()=>{const r=calc([event(1,'Absent'),event(2,'Absent'),event(3,'Absent'),event(4,'Participated')],'2026-12');assert.equal(r.people[0].xp,250);assert.ok(r.people[0].awards.includes('Comeback Hero'))});
+test('empty month has no invented rate',()=>{assert.equal(calc([],'2026-12').rate,null)});
+test('all fifteen language choices are present in both pages',()=>{for(const path of ['aam/index.html','aam/member.html']){const html=fs.readFileSync(path,'utf8');const select=html.match(/<select id="uiLanguage">([\s\S]*?)<\/select>/)[1];assert.equal([...select.matchAll(/<option value="/g)].length,15)}});
+test('all translation entries have fourteen non-Japanese languages',()=>{const source=fs.readFileSync('aam/js/i18n.js','utf8');const d=JSON.parse(source.match(/const dictionary=(.*);\nconst picker/)[1]);for(const entry of Object.values(d))for(const l of ['en','fr','es','de','pt','ru','tr','ko','zh','it','pl','da','ar','he'])assert.ok(entry[l],l)});
