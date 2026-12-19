@@ -1,0 +1,182 @@
+
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AOZ Image Analyzer V2.7</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<link rel="stylesheet" href="css/analyzer.css">
+</head>
+<body>
+<label>Language / 言語 <select id="uiLanguage"><option value="ja">日本語</option><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option><option value="pt">Português</option><option value="ru">Русский</option><option value="tr">Türkçe</option><option value="ko">한국어</option><option value="zh">简体中文</option><option value="he">עברית</option><option value="da">Dansk</option><option value="pl">Polski</option><option value="it">Italiano</option><option value="ar">العربية</option></select></label>
+
+<h1>AOZ Image Analyzer V2.7</h1>
+
+<section>
+<h2>1. スクリーンショット</h2>
+<input id="files" type="file" accept="image/*" multiple>
+
+<p><small>
+同じイベントの画像を得点順に並べてください。
+隣の画像と1〜3人重複させてください。
+メンバー数・画像枚数に固定値はありません。
+</small></p>
+
+<div id="thumbs"></div>
+
+<div class="options">
+<label>
+<input id="autoAbsent" type="checkbox" checked>
+最初の「--」以降を不参加とする
+</label>
+
+<label>
+<input id="enhanceNames" type="checkbox" checked>
+名前の高精度・多言語解析
+</label>
+
+<label>
+<input id="useDictionary" type="checkbox" checked>
+登録済み名前・名前画像照合
+</label>
+
+<label>
+<input id="useAvatar" type="checkbox" checked>
+プロフィール画像照合
+</label>
+</div>
+
+<p>
+追加認識言語：
+<select id="nameLanguages">
+<option value="eng+jpn+rus">英語・日本語・ロシア語</option>
+<option value="eng+jpn+chi_sim+chi_tra+kor+rus">東アジア・ロシア語</option>
+<option value="eng+fra+deu+spa+por+ita+tur+pol+ces+dan+swe+ron">欧州言語</option>
+<option value="eng+ara+heb+fas">アラビア語・ヘブライ語・ペルシャ語</option>
+<option value="eng+tha+vie+hin+ind">アジア言語</option>
+<option value="eng+jpn+chi_sim+chi_tra+kor+rus+ara+heb+fra+deu+spa+por+ita+tur+pol+tha+vie+hin">広範囲の多言語</option>
+</select>
+</p>
+
+<small>
+高信頼度の単純な名前と確証のある辞書照合は追加OCRを省略します。
+多言語エンジンは必要になった時点で起動します。
+正式名称のUnicode原文を保持します。
+</small>
+
+<div class="toolbar">
+<button id="start">解析開始</button>
+<button id="stop" disabled>停止</button>
+</div>
+
+<progress id="bar" max="1" value="0"></progress>
+<p id="status">画像を選択してください</p>
+<small id="timer"></small>
+</section>
+
+<section>
+<h2>2. プレイヤー辞書</h2>
+<p id="dictionaryStatus"></p>
+
+<small>
+正式名称・プレイヤーID・OCR別名・戦力履歴・プロフィール画像・名前画像特徴を保存します。
+名前画像はユーザーが正式名称を確認して登録した場合のみ保存します。
+V2.6・V2.5・V2.4辞書の初回移行に対応しています。
+</small>
+
+<div class="toolbar">
+<button id="saveConfirmed">確認済みの名前を登録</button>
+<button id="exportDictionary">辞書バックアップ</button>
+<button id="importDictionary">辞書読み込み</button>
+<button id="clearDictionary">辞書削除</button>
+<input id="dictionaryFile" type="file" accept=".json,application/json" hidden>
+</div>
+
+<details>
+<summary>登録済みプレイヤーの管理</summary>
+<div id="dictionaryList"></div>
+</details>
+</section>
+
+<section>
+<h2>3. イベント情報</h2>
+<div id="meta"></div>
+</section>
+
+<section>
+<h2>4. 集計結果</h2>
+<div id="stats" class="stats"></div>
+<p id="warning" class="warn"></p>
+
+<details>
+<summary>詳細集計・名前認識診断</summary>
+<div id="diagnosticStats" class="stats"></div>
+</details>
+
+<small>
+--：不参加 / 0：参加・得点なし /
+空欄：未認識 / AUTO：自動入力 /
+DICT：辞書補正 / NAME IMG：名前画像一致
+</small>
+
+<div class="toolbar">
+<label>
+<input type="checkbox" id="onlyReview">
+要確認のみ
+</label>
+<label>
+<input type="checkbox" id="onlyNameReview">
+名前要確認のみ
+</label>
+<button id="merge">選択行を統合</button>
+<button id="add">行を追加</button>
+<button id="csv">CSV保存</button>
+<button id="copy">表をコピー</button>
+</div>
+
+<div class="tableWrap">
+<table>
+<thead>
+<tr>
+<th>選択</th>
+<th>No.</th>
+<th>Player</th>
+<th>Power</th>
+<th>Points</th>
+<th>画像</th>
+<th>確認</th>
+<th>操作</th>
+</tr>
+</thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
+</section>
+
+<section>
+<details>
+<summary>OCR原文・詳細診断ログ</summary>
+<pre id="log"></pre>
+</details>
+</section>
+
+<div id="preview" hidden>
+<button id="closePreview">閉じる</button>
+<div id="previewContent"></div>
+</div>
+
+<section data-localize><h2>5. イベント履歴</h2><p>端末内に解析結果を保存します。定期的にバックアップしてください。</p><label>Nation <input id="historyNation" value="385"></label> <label>同盟 <input id="historyAlliance" value="ROX"></label><div class="toolbar"><button id="saveEvent">解析結果を保存</button><button id="selectPublicProfiles">公開対象者を選択</button><div id="publicProfiles"></div><label>GitHub token (保存しません) <input id="cloudToken" type="password" autocomplete="off"></label><button id="cloudPublish">クラウド公開（開発用）</button><p id="cloudStatus" role="status"></p><button id="publishReport">公開用集計JSON</button><a href="member.html">Member Portal</a><button id="historyBackup">履歴JSONバックアップ</button></div><input id="historyFilter" placeholder="イベント・日付・同盟で検索"><p id="historyStatus" role="status"></p><div id="historyList"></div></section>
+<section data-localize><h2>6. 統計ダッシュボード</h2><p>参加率は参加÷（参加＋不参加）。不明は分母から除外し、ID未確定者は個人集計から除外します。未掲載者を不参加とはみなしません。</p><div class="toolbar"><label>Nation 同盟 <input id="dashScope" value="385 ROX"></label><label>イベント <select id="dashType"><option value="">すべて</option><option>Polar</option><option>Frenzy</option><option>頂上戦争</option><option>鉄血のバトルフィールド</option><option>Wasteland</option><option>DOD</option><option>Void</option><option>グローバル覇権の争い</option></select></label><label>開始 <input type="date" id="dashFrom"></label><label>終了 <input type="date" id="dashTo"></label><label><input type="checkbox" id="dashDraft">要確認イベントを含む</label><label>並び順 <select id="dashSort"><option value="rate">参加率</option><option value="count">参加回数</option><option value="power">戦力</option></select></label><button id="dashRefresh">更新</button></div><div id="dashResults"></div></section>
+<section data-localize><h2>7. ROX Challenge / Hall of Fame</h2><p>参加すること自体を評価します。確定イベントのみ使用し、ID未確定者は個人実績から除外します。</p><div class="toolbar"><label>Nation 同盟 <input id="motScope" value="385 ROX"></label><label>対象月 <input type="month" id="motMonth"></label><label>目標参加率 (%) <input type="number" id="motTarget" min="1" max="100" value="60"></label><button id="motRefresh">更新</button><button id="motShare">成果画像 PNG</button></div><div id="motResults"></div></section>
+<script src="js/analyzer.js"></script>
+<script src="js/database.js"></script>
+<script src="js/events.js"></script>
+<script src="js/analytics.js"></script>
+<script src="js/rewards.js"></script>
+<script src="js/motivation.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/publish.js"></script>
+</body>
+</html>
