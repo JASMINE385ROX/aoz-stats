@@ -1,91 +1,39 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AOZ Image Analyzer V1.0</title>
+<title>AOZ Image Analyzer V1.1</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-
 <style>
-body {
-  background:#101827;
-  color:#eef4ff;
-  font:16px system-ui;
-  margin:16px;
-}
-section {
-  background:#1d293b;
-  padding:16px;
-  border-radius:12px;
-  margin:12px 0;
-}
-button {
-  background:#2563eb;
-  color:white;
-  border:0;
-  border-radius:8px;
-  padding:12px;
-  margin:4px;
-}
-button:disabled {opacity:.5}
-input {
-  background:#111827;
-  color:white;
-  border:1px solid #64748b;
-  padding:8px;
-  box-sizing:border-box;
-  max-width:100%;
-}
-td input {
-  width:100%;
-  min-width:90px;
-}
-td:nth-child(2) {min-width:150px}
-table {
-  border-collapse:collapse;
-  width:100%;
-}
-td,th {
-  padding:5px;
-  border-bottom:1px solid #475569;
-}
-progress {width:100%}
-.warn {color:#fbbf24}
-tr.warn input {border-color:#fbbf24}
-small {color:#a5b4c8}
-pre {
-  white-space:pre-wrap;
-  max-height:300px;
-  overflow:auto;
-}
-.thumb {
-  display:inline-flex;
-  flex-direction:column;
-  width:100px;
-  margin:5px;
-  vertical-align:top;
-}
-.thumb img {
-  width:100%;
-  height:130px;
-  object-fit:contain;
-}
+body{background:#101827;color:#eef4ff;font:16px system-ui;margin:16px}
+section{background:#1d293b;padding:16px;border-radius:12px;margin:12px 0}
+button{background:#2563eb;color:white;border:0;border-radius:8px;padding:12px;margin:4px}
+button:disabled{opacity:.5}
+input{background:#111827;color:white;border:1px solid #64748b;padding:8px;box-sizing:border-box;max-width:100%}
+td input{width:100%;min-width:90px}
+td:first-child{width:35px}
+td:nth-child(2){min-width:150px}
+table{border-collapse:collapse;width:100%}
+td,th{padding:5px;border-bottom:1px solid #475569}
+progress{width:100%}
+.warn{color:#fbbf24}
+tr.warn input{border-color:#fbbf24}
+small{color:#a5b4c8}
+pre{white-space:pre-wrap;max-height:300px;overflow:auto}
+.thumb{display:inline-flex;flex-direction:column;width:100px;margin:5px;vertical-align:top}
+.thumb img{width:100%;height:130px;object-fit:contain}
 </style>
 </head>
 
 <body>
 
-<h1>AOZ Image Analyzer V1.0</h1>
+<h1>AOZ Image Analyzer V1.1</h1>
 
 <section>
 <h2>1. スクリーンショット</h2>
 <input id="files" type="file" accept="image/*" multiple>
-<p>
-<small>
-同じイベントの画像を上から順に並べてください。
-隣の画像と1〜2人重複させてください。
-</small>
-</p>
+<p><small>同じイベントの画像を上から順に並べてください。隣の画像と1〜2人重複させてください。</small></p>
 <div id="thumbs"></div>
 <button id="start">解析開始</button>
 <button id="stop">停止</button>
@@ -100,9 +48,7 @@ pre {
 
 <section>
 <h2>3. 集計結果</h2>
-<small>
---：不参加 / 0：得点なし / 空欄：未認識 / *：自動補完
-</small>
+<small>--：不参加 / 0：参加・得点なし / 空欄：未認識 / *：自動補完</small>
 <p id="summary"></p>
 <p id="warning" class="warn"></p>
 
@@ -137,14 +83,13 @@ pre {
 
 <script>
 
-const $ = id => document.getElementById(id);
-
-const canvas = document.createElement('canvas');
-const ctx = canvas.getContext('2d', {
+const $=id=>document.getElementById(id);
+const canvas=document.createElement('canvas');
+const ctx=canvas.getContext('2d',{
   willReadFrequently:true
 });
 
-const fields = {
+const fields={
   event:'イベント',
   date:'開催日時',
   participants:'参加者数',
@@ -153,7 +98,7 @@ const fields = {
   alliancePoints:'同盟ポイント'
 };
 
-const events = [
+const events=[
   ['Polar','A',/極地|遠征|Polar/i],
   ['Frenzy','B',/激戦|カーニバル|Frenzy/i],
   ['頂上戦争','A',/頂上|頂戦/],
@@ -164,15 +109,15 @@ const events = [
   ['グローバル覇権の争い','A',/グローバル|覇権/]
 ];
 
-const layouts = {
+const layouts={
   A:[
     ['participants',.18,.20],
     ['rank',.40,.20],
     ['alliancePoints',.61,.22]
   ],
   B:[
-    ['members',.28,.22],
-    ['alliancePoints',.49,.40]
+    ['members',.30,.18],
+    ['alliancePoints',.49,.26]
   ],
   C:[
     ['participants',.39,.22]
@@ -183,35 +128,35 @@ const layouts = {
   ]
 };
 
-let files = [];
-let data = [];
-let busy = false;
-let cancel = false;
-let layout = null;
-let merged = 0;
-let boundary = null;
-let complete = false;
-let issues = [];
+let files=[];
+let data=[];
+let busy=false;
+let cancel=false;
+let layout=null;
+let merged=0;
+let boundary=null;
+let complete=false;
+let issues=[];
 
-for (const [k,l] of Object.entries(fields)) {
-  let p = document.createElement('p');
-  let i = document.createElement('input');
+for(const [k,l] of Object.entries(fields)){
+  let p=document.createElement('p');
+  let i=document.createElement('input');
 
-  p.id = 'field_' + k;
-  p.textContent = l + '：';
+  p.id='field_'+k;
+  p.textContent=l+'：';
 
-  i.id = k;
-  i.placeholder = '未認識';
-  i.oninput = summary;
+  i.id=k;
+  i.placeholder='未認識';
+  i.oninput=summary;
 
   p.append(i);
   $('meta').append(p);
 }
 
-function showFields() {
-  for (let k in fields) {
-    $('field_'+k).hidden =
-      !!layout &&
+function showFields(){
+  for(let k in fields){
+    $('field_'+k).hidden=
+      !!layout&&
       ![
         'event',
         'date',
@@ -220,37 +165,38 @@ function showFields() {
   }
 }
 
-function thumbnails() {
-  let d = $('thumbs');
+function thumbnails(){
+  let d=$('thumbs');
   d.replaceChildren();
 
   files.forEach((f,i)=>{
-    let box = document.createElement('div');
-    box.className = 'thumb';
+    let box=document.createElement('div');
+    box.className='thumb';
 
-    let im = document.createElement('img');
-    im.src = f.url;
+    let im=document.createElement('img');
+    im.src=f.url;
 
-    let label = document.createElement('span');
-    label.textContent = '画像 ' + (i+1);
+    let label=document.createElement('span');
+    label.textContent=`画像 ${i+1}`;
 
     box.append(im,label);
 
-    for (let delta of [-1,1]) {
-      let b = document.createElement('button');
+    for(let delta of [-1,1]){
+      let b=document.createElement('button');
 
-      b.textContent = delta<0 ? '←' : '→';
+      b.textContent=delta<0?'←':'→';
 
-      b.disabled =
-        busy ||
-        i+delta<0 ||
+      b.disabled=
+        busy||
+        i+delta<0||
         i+delta>=files.length;
 
-      b.onclick = ()=>{
-        [files[i],files[i+delta]] =
+      b.onclick=()=>{
+        [files[i],files[i+delta]]=
         [files[i+delta],files[i]];
 
-        complete = false;
+        complete=false;
+
         thumbnails();
         summary();
       };
@@ -262,51 +208,51 @@ function thumbnails() {
   });
 }
 
-$('files').onchange = ()=>{
-  if (busy) return;
+$('files').onchange=()=>{
+  if(busy)return;
 
   files.forEach(f=>URL.revokeObjectURL(f.url));
 
-  files = [...$('files').files].map(f=>({
+  files=[...$('files').files].map(f=>({
     name:f.name,
     url:URL.createObjectURL(f)
   }));
 
-  data = [];
-  issues = [];
-  complete = false;
-  layout = null;
-  merged = 0;
+  data=[];
+  issues=[];
+  complete=false;
+  layout=null;
+  merged=0;
 
-  for (let k in fields) $(k).value = '';
+  for(let k in fields)$(k).value='';
 
   showFields();
   thumbnails();
   render();
 
-  $('status').textContent =
-    files.length + '枚選択済み';
+  $('status').textContent=
+    `${files.length}枚選択済み`;
 };
 
-async function load(f) {
-  let im = new Image();
+async function load(f){
+  let im=new Image();
 
-  im.src = f.url;
+  im.src=f.url;
   await im.decode();
 
-  canvas.width = im.naturalWidth;
-  canvas.height = im.naturalHeight;
+  canvas.width=im.naturalWidth;
+  canvas.height=im.naturalHeight;
 
   ctx.drawImage(im,0,0);
 }
 
-function crop(x,y,w,h,scale=2,mode=0) {
-  let c = document.createElement('canvas');
+function crop(x,y,w,h,scale=2,mode=0){
+  let c=document.createElement('canvas');
 
-  c.width = Math.round(canvas.width*w*scale);
-  c.height = Math.round(canvas.height*h*scale);
+  c.width=Math.round(canvas.width*w*scale);
+  c.height=Math.round(canvas.height*h*scale);
 
-  let g = c.getContext('2d');
+  let g=c.getContext('2d');
 
   g.drawImage(
     canvas,
@@ -317,20 +263,21 @@ function crop(x,y,w,h,scale=2,mode=0) {
     0,0,c.width,c.height
   );
 
-  let im = g.getImageData(0,0,c.width,c.height);
+  let im=g.getImageData(0,0,c.width,c.height);
 
-  for (let i=0;i<im.data.length;i+=4) {
-    let r = im.data[i];
-    let gr = im.data[i+1];
-    let b = im.data[i+2];
+  for(let i=0;i<im.data.length;i+=4){
+    let r=im.data[i];
+    let bg=im.data[i+1];
+    let b=im.data[i+2];
 
-    let ink =
-      r*.299+gr*.587+b*.114>(mode?110:145) ||
-      (gr>85 && gr>r*1.2 && gr>b*1.15);
+    let ink=
+      r*.299+bg*.587+b*.114>
+      (mode===2?85:mode?110:145)||
+      (bg>85&&bg>r*1.2&&bg>b*1.15);
 
-    im.data[i] =
-    im.data[i+1] =
-    im.data[i+2] = ink ? 0 : 255;
+    im.data[i]=
+    im.data[i+1]=
+    im.data[i+2]=ink?0:255;
   }
 
   g.putImageData(im,0,0);
@@ -338,48 +285,48 @@ function crop(x,y,w,h,scale=2,mode=0) {
   return c;
 }
 
-function num(s) {
-  let t = String(s??'')
+function num(s){
+  let t=String(s??'')
     .normalize('NFKC')
     .trim()
     .replace(/[, .\s]/g,'');
 
-  return /^\d+$/.test(t) &&
+  return /^\d+$/.test(t)&&
     Number.isSafeInteger(Number(t))
-    ? Number(t) : null;
+    ?Number(t):null;
 }
 
-function point(s) {
-  let t = String(s??'').trim();
+function point(s){
+  let t=String(s??'').trim();
 
-  return t && /^[-—–−ー_\s]+$/.test(t)
-    ? '--' : num(t);
+  return t&&/^[-—–−ー_\s]+$/.test(t)
+    ?'--':num(t);
 }
 
-function norm(s) {
+function norm(s){
   return String(s)
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu,'');
 }
 
-function sim(a,b) {
-  a = norm(a);
-  b = norm(b);
+function sim(a,b){
+  a=norm(a);
+  b=norm(b);
 
-  if (!a || !b) return 0;
+  if(!a||!b)return 0;
 
-  let d = Array.from(
+  let d=Array.from(
     {length:a.length+1},
     (_,i)=>[i]
   );
 
-  for (let j=1;j<=b.length;j++) {
+  for(let j=1;j<=b.length;j++){
     d[0][j]=j;
   }
 
-  for (let i=1;i<=a.length;i++) {
-    for (let j=1;j<=b.length;j++) {
+  for(let i=1;i<=a.length;i++){
+    for(let j=1;j<=b.length;j++){
       d[i][j]=Math.min(
         d[i-1][j]+1,
         d[i][j-1]+1,
@@ -392,21 +339,21 @@ function sim(a,b) {
     Math.max(a.length,b.length);
 }
 
-function suffix(a,b,min) {
+function suffix(a,b,min){
   a=String(a??'');
   b=String(b??'');
 
-  if(a.length<b.length) [a,b]=[b,a];
+  if(a.length<b.length)[a,b]=[b,a];
 
-  return b.length>=min &&
-    a.length===b.length+1 &&
+  return b.length>=min&&
+    a.length===b.length+1&&
     a.endsWith(b);
 }
 
-function vote(a) {
+function vote(a){
   let m=new Map();
 
-  for(let x of a) {
+  for(let x of a){
     m.set(x,(m.get(x)||0)+1);
   }
 
@@ -414,16 +361,16 @@ function vote(a) {
     .sort((a,b)=>b[1]-a[1])[0]?.[0]??null;
 }
 
-function separate(a,b) {
+function separate(a,b){
   return a.obs.some(x=>
     b.obs.some(y=>
-      x.page===y.page &&
+      x.page===y.page&&
       Math.abs(x.y-y.y)>.045
     )
   );
 }
 
-function adjacent(a,b) {
+function adjacent(a,b){
   return a.obs.some(x=>
     b.obs.some(y=>
       Math.abs(x.page-y.page)<=1
@@ -431,41 +378,46 @@ function adjacent(a,b) {
   );
 }
 
-function compatible(a,b) {
-  return a.points===null ||
-    b.points===null ||
+function compatible(a,b){
+  return a.points===null||
+    b.points===null||
     a.points===b.points;
 }
 
-function duplicate(a,b) {
-  if(separate(a,b)) return false;
+function duplicate(a,b){
+  if(separate(a,b))return false;
 
   let n=norm(a.name);
   let m=norm(b.name);
 
   if(
-    n && n===m &&
-    !a.name.startsWith('Unknown_') &&
+    n&&n===m&&adjacent(a,b)&&
+    !a.name.startsWith('Unknown_')&&
     !b.name.startsWith('Unknown_')
-  ) return true;
+  )return true;
 
-  if(!compatible(a,b)||!adjacent(a,b)) {
+  if(!compatible(a,b)||!adjacent(a,b)){
     return false;
   }
 
-  let power =
-    a.power!==null &&
+  let power=
+    a.power!==null&&
     a.power===b.power;
 
   return (
-    power && sim(n,m)>=.75
-  ) || (
-    suffix(n,m,5) &&
-    suffix(a.power,b.power,7)
+    power&&sim(n,m)>=.65
+  )||(
+    suffix(n,m,5)&&
+    (power||suffix(a.power,b.power,7))
+  )||(
+    a.points!==null&&
+    typeof a.points==='number'&&
+    a.points===b.points&&
+    sim(n,m)>=.8
   );
 }
 
-function add(n,p,s,page,y) {
+function add(n,p,s,page,y){
   let r={
     name:n,
     power:p,
@@ -481,7 +433,7 @@ function add(n,p,s,page,y) {
 
   let a=data.find(x=>duplicate(x,r));
 
-  if(!a) {
+  if(!a){
     data.push(r);
     return;
   }
@@ -489,16 +441,16 @@ function add(n,p,s,page,y) {
   a.obs.push(...r.obs);
   a.names.push(n);
 
-  if(p!==null) a.powers.push(p);
-  if(s!==null) a.scores.push(s);
+  if(p!==null)a.powers.push(p);
+  if(s!==null)a.scores.push(s);
 
   let old=a.name;
 
   a.name=vote(a.names);
 
-  if(suffix(norm(old),norm(n),5)) {
+  if(suffix(norm(old),norm(n),5)){
     a.name=norm(old).length>norm(n).length
-      ? old : n;
+      ?old:n;
   }
 
   a.power=vote(a.powers);
@@ -508,10 +460,10 @@ function add(n,p,s,page,y) {
   merged++;
 
   $('log').textContent+=
-    '統合: '+n+' → '+a.name+'\n';
+    `統合: ${n} → ${a.name}\n`;
 }
 
-function lines(d) {
+function lines(d){
   return (d.lines||[])
     .map(l=>({
       text:l.text.trim(),
@@ -521,7 +473,8 @@ function lines(d) {
     .sort((a,b)=>a.y-b.y);
 }
 
-async function header(w) {
+async function header(w){
+
   await w.setParameters({
     tessedit_pageseg_mode:'6',
     tessedit_char_whitelist:''
@@ -539,7 +492,7 @@ async function header(w) {
     e[2].test(text.replace(/\s/g,''))
   );
 
-  if(e) {
+  if(e){
     $('event').value=e[0];
     layout=e[1];
     showFields();
@@ -549,219 +502,292 @@ async function header(w) {
     /(20\d{2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})\s+(\d{1,2})\s*[:：]\s*(\d{2})/
   );
 
-  if(m) {
+  if(
+    m&&
+    +m[2]>=1&&+m[2]<=12&&
+    +m[3]>=1&&+m[3]<=31&&
+    +m[4]<24&&+m[5]<60
+  ){
     $('date').value=
-      m[1]+'-'+
-      m[2].padStart(2,'0')+'-'+
-      m[3].padStart(2,'0')+' '+
-      m[4].padStart(2,'0')+':'+m[5];
+      `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')} ${m[4].padStart(2,'0')}:${m[5]}`;
   }
 
-  if(!layout) return;
+  if(!layout)return;
 
   await w.setParameters({
     tessedit_pageseg_mode:'7',
     tessedit_char_whitelist:'0123456789,'
   });
 
-  for(let [k,x,width] of layouts[layout]) {
+  for(let [k,x,width] of layouts[layout]){
     let vals=[];
 
-    for(let mode of [0,1]) {
+    for(let mode of [0,1,2]){
       let a=await w.recognize(
-        crop(x,.145,width,.034,3,mode)
+        crop(x,.148,width,.031,3,mode)
       );
 
       let n=num(a.data.text);
 
-      if(n!==null) vals.push(n);
+      if(n!==null)vals.push(n);
     }
 
-    if(vals.length) {
-      $(k).value=vals[0];
+    if(vals.length){
+      $(k).value=vote(vals);
 
-      if(new Set(vals).size>1) {
+      if(new Set(vals).size>1){
         issues.push(
-          fields[k]+'の認識候補: '+
-          vals.join(' / ')
+          `${fields[k]}の認識候補: ${vals.join(' / ')}`
         );
       }
     }
   }
+
+  await w.setParameters({
+    tessedit_char_whitelist:'',
+    tessedit_pageseg_mode:'11'
+  });
 }
 
-async function parse(w,page) {
+async function parse(w,page){
+
   await w.setParameters({
     tessedit_pageseg_mode:'11',
     tessedit_char_whitelist:''
   });
 
   let left=await w.recognize(
-    crop(.24,.22,.40,.75)
+    crop(.244,.22,.40,.75)
   );
-
-  let right=await w.recognize(
-    crop(.65,.22,.23,.75)
-  );
-
-  $('log').textContent+=
-    '\n画像 '+(page+1)+'\n'+
-    left.data.text+'\nPOINTS:\n'+
-    right.data.text+'\n';
 
   let L=lines(left.data);
-  let R=lines(right.data);
-  let used=new Set();
-  let found=0;
+  let candidates=[];
 
-  for(let i=1;i<L.length;i++) {
+  for(let i=1;i<L.length;i++){
+
     let m=L[i].text.match(
       /\d[\d,. ]{5,}\d/
     );
 
-    if(!m) continue;
+    if(!m)continue;
 
     let p=num(m[0]);
     let n=L[i-1];
 
     if(
-      p===null ||
-      p<1000000 ||
-      !/[\p{L}]/u.test(n.text) ||
-      L[i].y-n.y>canvas.height*.18
-    ) continue;
+      p===null||
+      p<1000000||
+      !/[\p{L}]/u.test(n.text)||
+      L[i].y-n.y>canvas.height*.09
+    )continue;
 
-    let center=(n.y+L[i].y)/2;
-    let y=.22+center/(canvas.height*2);
-
-    let q=R.filter(q=>
-      !used.has(q) &&
-      Math.abs(q.y-center)<canvas.height*.07
-    ).sort((a,b)=>
-      Math.abs(a.y-center)-
-      Math.abs(b.y-center)
-    )[0];
-
-    if(q) used.add(q);
-
-    add(
-      n.text,
-      p,
-      q?point(q.text):null,
-      page,
-      y
-    );
-
-    found++;
+    candidates.push({
+      name:n.text,
+      power:p,
+      y:.22+(n.y+L[i].y)/(4*canvas.height),
+      scores:[]
+    });
   }
 
-  for(let q of R) {
-    let s=point(q.text);
+  await w.setParameters({
+    tessedit_pageseg_mode:'11',
+    tessedit_char_whitelist:'0123456789,-—–'
+  });
 
-    if(s===null) continue;
+  for(let mode of [0,1]){
 
-    let y=.22+q.y/(canvas.height*2);
+    let right=await w.recognize(
+      crop(.64,.22,.24,.75,2,mode)
+    );
+
+    $('log').textContent+=
+      '\n画像 '+(page+1)+
+      ' POINTS '+mode+'\n'+
+      right.data.text;
+
+    let used=new Set();
+
+    for(let q of lines(right.data)){
+
+      let score=point(q.text);
+
+      if(score===null)continue;
+
+      let y=.22+q.y/(2*canvas.height);
+
+      let c=candidates.filter(c=>
+        !used.has(c)&&
+        Math.abs(c.y-y)<.032
+      ).sort((a,b)=>
+        Math.abs(a.y-y)-Math.abs(b.y-y)
+      )[0];
+
+      if(!c){
+        c={
+          name:'',
+          power:null,
+          y,
+          scores:[]
+        };
+
+        candidates.push(c);
+      }
+
+      c.scores.push(score);
+      used.add(c);
+    }
+  }
+
+  candidates.sort((a,b)=>a.y-b.y);
+
+  for(let c of candidates){
+
+    if(cancel)break;
+
+    if(!c.name){
+
+      await w.setParameters({
+        tessedit_pageseg_mode:'6',
+        tessedit_char_whitelist:''
+      });
+
+      let top=Math.max(.22,c.y-.036);
+      let bottom=Math.min(.97,c.y+.042);
+
+      let r=await w.recognize(
+        crop(.244,top,.40,bottom-top,3,1)
+      );
+
+      let parts=r.data.text
+        .split('\n')
+        .map(x=>x.trim())
+        .filter(Boolean);
+
+      let ix=parts.findIndex(x=>
+        /\d[\d,. ]{5,}\d/.test(x)
+      );
+
+      if(ix>=0){
+        c.power=num(
+          parts[ix].match(/\d[\d,. ]{5,}\d/)[0]
+        );
+      }
+
+      if(ix>0){
+        c.name=parts.slice(0,ix).join(' ');
+      }
+    }
 
     if(
-      s==='--' &&
-      (
-        !boundary ||
-        page<boundary.page ||
-        (page===boundary.page && y<boundary.y)
-      )
-    ) {
-      boundary={page,y};
+      c.scores.length<2||
+      new Set(c.scores).size>1
+    ){
+
+      await w.setParameters({
+        tessedit_pageseg_mode:'7',
+        tessedit_char_whitelist:'0123456789,-—–'
+      });
+
+      let top=Math.max(.22,c.y-.023);
+      let bottom=Math.min(.97,c.y+.023);
+
+      let r=await w.recognize(
+        crop(.64,top,.24,bottom-top,3,1)
+      );
+
+      let v=point(r.data.text);
+
+      if(v!==null)c.scores.push(v);
     }
 
-    if(used.has(q)) continue;
+    let score=vote(c.scores);
 
-    let top=Math.max(.22,y-.043);
-    let bottom=Math.min(.97,y+.043);
+    let name=c.name||
+      'Unknown_'+(page+1)+'_'+Math.round(c.y*1000);
 
-    if(bottom-top<.04) continue;
+    add(name,c.power,score,page,c.y);
 
-    await w.setParameters({
-      tessedit_pageseg_mode:'6'
-    });
-
-    let r=await w.recognize(
-      crop(.24,top,.41,bottom-top,3,1)
+    let row=data.find(r=>
+      r.obs.some(o=>
+        o.page===page&&o.y===c.y
+      )
     );
 
-    let parts=r.data.text
-      .split('\n')
-      .map(x=>x.trim())
-      .filter(Boolean);
+    if(row&&new Set(c.scores).size>1){
+      row.scores.push(...c.scores);
+      row.conflict=true;
+    }
 
-    let ix=parts.findIndex(x=>
-      /\d[\d,. ]{5,}\d/.test(x)
-    );
-
-    let p=ix<0
-      ? null
-      : num(parts[ix].match(/\d[\d,. ]{5,}\d/)[0]);
-
-    let n=ix>0
-      ? parts.slice(0,ix).join(' ')
-      : '';
-
-    if(p!==null && p>=1000000) {
-      add(
-        n||'Unknown_'+(page+1)+'_'+Math.round(y*1000),
-        p,s,page,y
-      );
-
-      found++;
-    } else {
-      issues.push(
-        '画像'+(page+1)+'：未対応の得点 '+s
-      );
+    if(
+      score==='--'&&
+      (
+        !boundary||
+        page<boundary.page||
+        (page===boundary.page&&c.y<boundary.y)
+      )
+    ){
+      boundary={page,y:c.y};
     }
   }
 
-  if(!found) {
+  if(!candidates.length){
     issues.push(
       '画像'+(page+1)+'：行を検出できません'
     );
   }
 }
 
-function review() {
-  for(let r of data) r.possible=false;
+function review(){
 
-  for(let i=0;i<data.length;i++) {
-    for(let j=i+1;j<data.length;j++) {
+  for(let r of data)r.possible=false;
+
+  for(let i=0;i<data.length;i++){
+
+    for(let j=i+1;j<data.length;j++){
+
       let a=data[i];
       let b=data[j];
 
       if(
-        !separate(a,b) &&
-        adjacent(a,b) &&
-        sim(a.name,b.name)>=.65 &&
+        !separate(a,b)&&
         (
-          a.power===b.power ||
-          suffix(a.power,b.power,7) ||
-          a.points===b.points
+          sim(a.name,b.name)>=.8||
+          (
+            a.power!==null&&
+            a.power===b.power&&
+            adjacent(a,b)
+          )||
+          (
+            sim(a.name,b.name)>=.65&&
+            (
+              suffix(a.power,b.power,7)||
+              a.points===b.points
+            )
+          )
         )
-      ) {
+      ){
         a.possible=b.possible=true;
       }
     }
   }
 }
 
-function needs(r) {
-  return !r.name ||
-    r.name.startsWith('Unknown_') ||
-    r.power===null ||
-    r.points===null ||
-    r.conflict ||
-    r.possible ||
+function needs(r){
+  return !r.name||
+    r.name.startsWith('Unknown_')||
+    r.power===null||
+    r.points===null||
+    r.conflict||
+    r.possible||
     r.inferred;
 }
 
-function summary() {
-  let p=data.filter(r=>typeof r.points==='number');
+function summary(){
+
+  let p=data.filter(r=>
+    typeof r.points==='number'
+  );
+
   let a=data.filter(r=>r.points==='--');
 
   let total=p.reduce((s,r)=>s+r.points,0);
@@ -771,62 +797,66 @@ function summary() {
   let ap=num($('alliancePoints').value);
 
   $('summary').textContent=
-    '検出 '+data.length+'人 / '+
-    '参加 '+p.length+'人 / '+
-    '不参加 '+a.length+'人 / '+
-    '要確認 '+data.filter(needs).length+'人 / '+
-    '重複統合 '+merged+'回 / '+
-    '個人得点合計 '+total.toLocaleString();
+    `検出 ${data.length}人 / `+
+    `参加 ${p.length}人 / `+
+    `不参加 ${a.length}人 / `+
+    `要確認 ${data.filter(needs).length}人 / `+
+    `重複統合 ${merged}回 / `+
+    `個人得点合計 ${total.toLocaleString()}`;
 
   let m=[...issues];
 
-  if(!complete) m.push('解析未完了');
+  if(!complete)m.push('解析未完了');
 
-  if(!$('event').value||!$('date').value) {
+  if(!$('event').value||!$('date').value){
     m.push('イベント情報未認識');
   }
 
-  if(official!==null && p.length!==official) {
+  if(official!==null&&p.length!==official){
     m.push(
-      '公式参加者との差 '+(official-p.length)+'人'
+      `公式参加者との差 ${official-p.length}人`
     );
   }
 
-  if(members!==null && data.length!==members) {
+  if(members!==null&&data.length!==members){
     m.push(
-      '公式メンバーとの差 '+(members-data.length)+'人'
+      `公式メンバーとの差 ${members-data.length}人`
     );
   }
 
-  if(layout==='B' && ap!==null) {
+  if(layout==='B'&&ap!==null){
     m.push(
-      '公式ポイントとの差（参考） '+
-      (ap-total).toLocaleString()
+      `公式ポイントとの差（参考） ${(ap-total).toLocaleString()}`
     );
   }
 
   $('warning').textContent=m.join(' / ');
 }
 
-function render() {
+function render(){
+
   let body=$('rows');
   body.replaceChildren();
 
   data.forEach((r,i)=>{
+
     let tr=document.createElement('tr');
 
-    if(needs(r)) tr.className='warn';
+    if(needs(r))tr.className='warn';
 
     let cell=t=>{
       let td=document.createElement('td');
+
       td.textContent=t;
       tr.append(td);
+
       return td;
     };
 
     cell(i+1);
 
-    for(let k of ['name','power','points']) {
+    for(let k of ['name','power','points']){
+
       let td=cell('');
       let inp=document.createElement('input');
 
@@ -834,13 +864,14 @@ function render() {
       inp.disabled=busy;
 
       inp.onchange=()=>{
-        r[k]=k==='name'
-          ? inp.value
-          : k==='power'
-          ? num(inp.value)
-          : point(inp.value);
 
-        if(k==='points') {
+        r[k]=k==='name'
+          ?inp.value
+          :k==='power'
+          ?num(inp.value)
+          :point(inp.value);
+
+        if(k==='points'){
           r.conflict=false;
           r.inferred=false;
         }
@@ -876,6 +907,7 @@ function render() {
     };
 
     cell('').append(b);
+
     body.append(tr);
   });
 
@@ -883,21 +915,24 @@ function render() {
 }
 
 $('start').onclick=async()=>{
-  if(busy||!files.length) return;
+
+  if(busy||!files.length)return;
 
   busy=true;
   cancel=false;
   complete=false;
+
   data=[];
   issues=[];
   merged=0;
   boundary=null;
   layout=null;
 
-  for(let k in fields) $(k).value='';
+  for(let k in fields)$(k).value='';
 
   $('log').textContent='';
   $('bar').value=0;
+
   $('start').disabled=true;
   $('files').disabled=true;
 
@@ -907,18 +942,26 @@ $('start').onclick=async()=>{
 
   let w;
 
-  try {
+  try{
+
     $('status').textContent='OCR準備中';
 
     w=await Tesseract.createWorker('jpn+eng');
 
-    for(let i=0;i<files.length&&!cancel;i++) {
+    for(let i=0;i<files.length&&!cancel;i++){
+
       $('status').textContent=
-        '解析中 '+(i+1)+'/'+files.length+'枚';
+        `解析中 ${i+1}/${files.length}枚`;
 
       await load(files[i]);
 
-      if(i===0) await header(w);
+      if(
+        i===0||
+        !$('event').value||
+        !$('date').value
+      ){
+        await header(w);
+      }
 
       await parse(w,i);
 
@@ -927,20 +970,23 @@ $('start').onclick=async()=>{
       render();
     }
 
-    if(!cancel) {
-      if(boundary) {
-        for(let r of data) {
+    if(!cancel){
+
+      if(boundary){
+
+        for(let r of data){
+
           if(
-            r.points===null &&
-            r.obs.length &&
+            r.points===null&&
+            r.obs.length&&
             r.obs.every(o=>
-              o.page>boundary.page ||
+              o.page>boundary.page||
               (
-                o.page===boundary.page &&
+                o.page===boundary.page&&
                 o.y>=boundary.y
               )
             )
-          ) {
+          ){
             r.points='--';
             r.inferred=true;
           }
@@ -953,18 +999,27 @@ $('start').onclick=async()=>{
 
       $('status').textContent=
         '解析完了。結果を確認してください';
-    } else {
+
+    }else{
+
       $('status').textContent='停止しました';
+
     }
 
-  } catch(e) {
+  }catch(e){
+
     $('status').textContent='エラー: '+e.message;
 
-  } finally {
-    try {
-      if(w) await w.terminate();
-    } finally {
+  }finally{
+
+    try{
+
+      if(w)await w.terminate();
+
+    }finally{
+
       busy=false;
+
       $('start').disabled=false;
       $('files').disabled=false;
 
@@ -977,7 +1032,8 @@ $('start').onclick=async()=>{
 $('stop').onclick=()=>cancel=true;
 
 $('add').onclick=()=>{
-  if(busy) return;
+
+  if(busy)return;
 
   data.push({
     name:'',
@@ -990,7 +1046,8 @@ $('add').onclick=()=>{
   render();
 };
 
-function matrix() {
+function matrix(){
+
   return [
     [
       'Event',
@@ -1006,33 +1063,39 @@ function matrix() {
       'Review',
       'AutoFilled'
     ],
+
     ...data.map(r=>[
       ...Object.keys(fields).map(k=>$(k).value),
       r.name,
       r.power??'',
       r.points??'',
-      r.conflict||r.points===null||r.inferred
-        ? 'Unknown'
-        : r.points==='--'
-        ? 'Absent'
-        : 'Participated',
+      r.conflict||r.points===null
+        ?'Unknown'
+        :r.points==='--'
+        ?'Absent'
+        :'Participated',
       needs(r)?'YES':'',
       r.inferred?'YES':''
     ])
   ];
 }
 
-function exportOK() {
-  return !busy &&
-    complete &&
-    data.length &&
-    confirm(
-      '公式人数・得点と照合しましたか？ 確認用として出力します。'
+function exportOK(){
+
+  return !busy&&
+    complete&&
+    data.length&&
+    (
+      !issues.length&&!data.some(needs)||
+      confirm(
+        '要確認の情報があります。確認用として出力しますか？'
+      )
     );
 }
 
 $('csv').onclick=()=>{
-  if(!exportOK()) return;
+
+  if(!exportOK())return;
 
   let s=matrix().map(r=>
     r.map(x=>
@@ -1050,6 +1113,7 @@ $('csv').onclick=()=>{
   );
 
   a.download='aoz-event.csv';
+
   a.click();
 
   setTimeout(()=>{
@@ -1058,9 +1122,11 @@ $('csv').onclick=()=>{
 };
 
 $('copy').onclick=async()=>{
-  if(!exportOK()) return;
 
-  try {
+  if(!exportOK())return;
+
+  try{
+
     await navigator.clipboard.writeText(
       matrix().map(r=>
         r.join('\t')
@@ -1069,8 +1135,10 @@ $('copy').onclick=async()=>{
 
     $('status').textContent='コピーしました';
 
-  } catch(e) {
+  }catch(e){
+
     alert('コピーできませんでした');
+
   }
 };
 
