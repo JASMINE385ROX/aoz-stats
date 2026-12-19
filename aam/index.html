@@ -4,14 +4,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AOZ Alliance Manager RC 4.4</title>
+<title>AOZ Alliance Manager RC 4.5</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<link rel="stylesheet" href="css/analyzer.css?v=rc4.4">
+<link rel="stylesheet" href="css/analyzer.css?v=rc4.5">
 </head>
 <body class="aam-admin">
 <label>Language / 言語 <select id="uiLanguage"><option value="ja">日本語</option><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option><option value="pt">Português</option><option value="ru">Русский</option><option value="tr">Türkçe</option><option value="ko">한국어</option><option value="zh">简体中文</option><option value="he">עברית</option><option value="da">Dansk</option><option value="pl">Polski</option><option value="it">Italiano</option><option value="ar">العربية</option></select></label>
 
-<h1>AOZ Alliance Manager RC 4.4</h1><p class="app-subtitle">画像解析・参加実績・同盟運営をひとつに</p><nav class="aam-nav" aria-label="主要機能"><a href="#scan">画像解析</a><a href="#review">確認・修正</a><a href="#history">保存・履歴</a><a href="#operations">運営分析</a><a href="#members">メンバー</a><a href="#rewards">XP・称号</a><a href="#backup">バックアップ</a></nav><section class="quick-guide"><h2>イベントを登録する</h2><div class="step-grid"><a href="#scan"><b>01</b>画像を選択・解析</a><a href="#eventInfo"><b>02</b>イベント情報を確認</a><a href="#review"><b>03</b>要確認行を修正</a><a href="#history"><b>04</b>解析結果を保存</a></div><p>保存後は運営分析・メンバー管理へ。公開やバックアップは必要なときだけ実行します。</p></section>
+<h1>AOZ Alliance Manager RC 4.5</h1><p class="app-subtitle">画像解析・参加実績・同盟運営をひとつに</p><nav class="aam-nav" aria-label="主要機能"><a href="#scan">画像解析</a><a href="#review">確認・修正</a><a href="#history">保存・履歴</a><a href="#operations">運営分析</a><a href="#members">メンバー</a><a href="#rewards">XP・称号</a><a href="#backup">バックアップ</a></nav><section class="quick-guide"><h2>イベントを登録する</h2><div class="step-grid"><a href="#scan"><b>01</b>画像を選択・解析</a><a href="#eventInfo"><b>02</b>イベント情報を確認</a><a href="#review"><b>03</b>要確認行を修正</a><a href="#history"><b>04</b>解析結果を保存</a></div><p>保存後は運営分析・メンバー管理へ。公開やバックアップは必要なときだけ実行します。</p></section>
 
 <section id="scan">
 <h2>1. スクリーンショット</h2>
@@ -170,19 +170,19 @@ DICT：辞書補正 / NAME IMG：名前画像一致
 <section id="statistics" data-localize><h2>6. 統計ダッシュボード</h2><p>参加率は参加÷（参加＋不参加）。不明は分母から除外し、ID未確定者は個人集計から除外します。未掲載者を不参加とはみなしません。</p><div class="toolbar"><label>Nation 同盟 <input id="dashScope" value="385 ROX"></label><label>イベント <select id="dashType"><option value="">すべて</option><option>Polar</option><option>Frenzy</option><option>頂上戦争</option><option>鉄血のバトルフィールド</option><option>Wasteland</option><option>DOD</option><option>Void</option><option>グローバル覇権の争い</option></select></label><label>開始 <input type="date" id="dashFrom"></label><label>終了 <input type="date" id="dashTo"></label><label><input type="checkbox" id="dashDraft">要確認イベントを含む</label><label>並び順 <select id="dashSort"><option value="rate">参加率</option><option value="count">参加回数</option><option value="power">戦力</option></select></label><button id="dashRefresh">更新</button></div><div id="dashResults"></div></section>
 <section id="rewards" data-localize><h2>7. ROX Challenge / Hall of Fame</h2><p>参加すること自体を評価します。確定イベントのみ使用し、ID未確定者は個人実績から除外します。</p><div class="toolbar"><label>Nation 同盟 <input id="motScope" value="385 ROX"></label><label>対象月 <input type="month" id="motMonth"></label><label>目標参加率 (%) <input type="number" id="motTarget" min="1" max="100" value="60"></label><label><input type="checkbox" id="motDraft">要確認イベントをプレビュー</label><button id="motRefresh">更新</button><button id="motShare">成果画像 PNG</button></div><div id="motResults"></div></section>
 <section id="members"><h2>8. メンバーマスター / Member Master</h2><p>公開表示名はOCR辞書・過去のイベント・XPとは独立して管理します。</p><input id="memberNewName" placeholder="新規メンバー名"><button id="memberMasterAdd">手動登録</button><button id="memberMasterBulk">表示中のメンバーを一括保存</button><input id="memberMasterFilter" placeholder="名前で検索"><button id="memberMasterRefresh">更新</button><p id="memberMasterStatus" role="status"></p><div id="memberMasterList"></div></section><section id="schedule"><h2>イベント開催スケジュール</h2><p>開始日時はUTCで入力。予定一覧は端末の現地時刻で表示します。</p><div class="toolbar"><select id="scheduleType"></select><label>UTC <input type="datetime-local" id="scheduleStart"></label><select id="scheduleRepeat"><option value="once">単発</option><option value="weekly">毎週</option><option value="biweekly">隔週</option></select><label>開催分数 <input type="number" id="scheduleMinutes" min="1" max="10080" value="60"></label><label><input type="checkbox" id="scheduleCancelled">中止</label><button id="scheduleSave">保存</button><button id="scheduleNew">新規</button><button id="scheduleRefresh">更新</button></div><p id="scheduleStatus"></p><div id="scheduleList"></div><h3>今後30日</h3><div id="scheduleUpcoming"></div></section><section id="simulator"><h2>開催時間シミュレーター</h2><label>UTC <input id="simDate" type="datetime-local"></label><button id="simRefresh">計算</button><p>登録済みID単位（第二都市の重複は未統合）。Night 23–6 / Morning 6–9 / Day 9–18 / Evening 18–23。</p><div id="simResult"></div><h3>時間帯別参加率（暫定）</h3><p>確定実績のみ。保存日時を日本時間と仮定し、現在の登録時差を過去にも適用します。</p><div id="simHistory"></div></section><section id="timezones"><h2>World Clock</h2><div id="adminWorldClock"></div><h3>タイムゾーン管理</h3><p>登録済みメンバーのIDに時差を紐付けます。公開は初期状態で無効です。</p><button id="tzRefresh">更新</button><div id="tzList"></div><details><summary>UTC名簿の一括取り込み</summary><p>JSON形式。名前は完全一致のみ。未一致・複数一致は更新しません。</p><textarea id="tzImport" placeholder='[{"name":"Example","timezone":"Europe/Paris"}]'></textarea><button id="tzPreview">照合プレビュー</button><button id="tzApply" disabled>一致分を保存</button></details><p id="tzStatus" role="status"></p></section><section id="cities"><h2>9. 都市所有者管理</h2><p>都市の所有履歴を記録します。過去の個人実績は移転しません。</p><input id="cityName" placeholder="都市識別名"><select id="cityOwner"></select><button id="citySave">所有者を記録</button><p id="cityStatus" role="status"></p><div id="cityList"></div></section>
-<section id="backup"><h2>10. 非公開クラウドバックアップ</h2><p>別の非公開GitHubリポジトリを使用します。トークンとパスフレーズは保存しません。取得したJSONは履歴の復元から手動で読み込んでください。</p><label>Private repository <input id="privateRepo" placeholder="owner/private-repo"></label><label>Token <input id="privateToken" type="password" autocomplete="off"></label><label>Passphrase <input id="privatePass" type="password" autocomplete="off"></label><button id="privateRead">最新バックアップ取得</button><button id="privateWrite">暗号化バックアップ保存</button><p id="privateStatus" role="status"></p></section><script src="js/analyzer.js?v=rc4.4"></script>
-<script src="js/database.js?v=rc4.4"></script>
-<script src="js/events.js?v=rc4.4"></script>
-<script src="js/analytics.js?v=rc4.4"></script>
-<script src="js/rewards.js?v=rc4.4"></script>
-<script src="js/motivation.js?v=rc4.4"></script>
-<script src="js/i18n.js?v=rc4.4"></script>
-<script src="js/cloud.js?v=rc4.4"></script>
-<script src="js/members.js?v=rc4.4"></script>
-<script src="js/schedule.js?v=rc4.4"></script><script src="js/restore.js?v=rc4.4"></script>
-<script src="js/cities.js?v=rc4.4"></script>
-<script src="js/dashboard.js?v=rc4.4"></script>
-<script src="js/publish.js?v=rc4.4"></script>
-<script src="js/private.js?v=rc4.4"></script>
-<script src="js/worldclock.js?v=rc4.4"></script><script src="js/timezones.js?v=rc4.4"></script><script src="js/schedule-admin.js?v=rc4.4"></script><script src="js/simulator.js?v=rc4.4"></script></body>
+<section id="backup"><h2>10. 非公開クラウドバックアップ</h2><p>別の非公開GitHubリポジトリを使用します。トークンとパスフレーズは保存しません。取得したJSONは履歴の復元から手動で読み込んでください。</p><label>Private repository <input id="privateRepo" placeholder="owner/private-repo"></label><label>Token <input id="privateToken" type="password" autocomplete="off"></label><label>Passphrase <input id="privatePass" type="password" autocomplete="off"></label><button id="privateRead">最新バックアップ取得</button><button id="privateWrite">暗号化バックアップ保存</button><p id="privateStatus" role="status"></p></section><script src="js/analyzer.js?v=rc4.5"></script>
+<script src="js/database.js?v=rc4.5"></script>
+<script src="js/events.js?v=rc4.5"></script>
+<script src="js/analytics.js?v=rc4.5"></script>
+<script src="js/rewards.js?v=rc4.5"></script>
+<script src="js/motivation.js?v=rc4.5"></script>
+<script src="js/i18n.js?v=rc4.5"></script>
+<script src="js/cloud.js?v=rc4.5"></script>
+<script src="js/members.js?v=rc4.5"></script>
+<script src="js/schedule.js?v=rc4.5"></script><script src="js/restore.js?v=rc4.5"></script>
+<script src="js/cities.js?v=rc4.5"></script>
+<script src="js/dashboard.js?v=rc4.5"></script>
+<script src="js/publish.js?v=rc4.5"></script>
+<script src="js/private.js?v=rc4.5"></script>
+<script src="js/worldclock.js?v=rc4.5"></script><script src="js/timezones.js?v=rc4.5"></script><script src="js/schedule-admin.js?v=rc4.5"></script><script src="js/simulator.js?v=rc4.5"></script></body>
 </html>
