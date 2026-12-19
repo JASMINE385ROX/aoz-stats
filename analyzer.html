@@ -1,381 +1,444 @@
 
-
 <!DOCTYPE html>
-
 <html lang="ja">
-
 <head>
-
 <meta charset="UTF-8">
-
 <meta name="viewport" content="width=device-width, initial-scale=1">
-
-<title>AOZ Video Analyzer</title>
-
+<title>AOZ Polar Analyzer V2</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-
 <style>
-
-* { box-sizing: border-box; }
-
+* {box-sizing:border-box}
 body {
-
-  background: #101827;
-
-  color: white;
-
-  font-family: Arial, sans-serif;
-
-  padding: 20px;
-
-  max-width: 850px;
-
-  margin: auto;
-
+  background:#101827;
+  color:white;
+  font-family:Arial,sans-serif;
+  max-width:1000px;
+  margin:auto;
+  padding:16px;
 }
-
-h1 { color: #60a5fa; }
-
+h1 {color:#60a5fa}
 section {
-
-  background: #1e293b;
-
-  padding: 20px;
-
-  border-radius: 12px;
-
-  margin: 15px 0;
-
+  background:#1e293b;
+  border-radius:12px;
+  padding:16px;
+  margin:14px 0;
 }
-
-button, select, input {
-
-  padding: 12px;
-
-  margin: 8px 0;
-
-  font-size: 16px;
-
-  max-width: 100%;
-
+button,input,select {
+  font-size:16px;
+  padding:10px;
+  margin:6px 0;
+  max-width:100%;
 }
-
 button {
-
-  background: #2563eb;
-
-  color: white;
-
-  border: 0;
-
-  border-radius: 8px;
-
+  background:#2563eb;
+  color:white;
+  border:0;
+  border-radius:8px;
 }
-
-button:disabled { opacity: 0.5; }
-
-video { width: 100%; max-height: 400px; }
-
-progress { width: 100%; }
-
+button:disabled {opacity:.5}
+video {width:100%;max-height:350px}
+progress {width:100%}
+table {
+  width:100%;
+  border-collapse:collapse;
+  font-size:14px;
+}
+td,th {
+  padding:9px 5px;
+  border-bottom:1px solid #475569;
+}
+th {color:#93c5fd}
+td input {
+  width:100%;
+  background:#0f172a;
+  color:white;
+  border:1px solid #475569;
+  font-size:14px;
+}
 textarea {
-
-  width: 100%;
-
-  height: 350px;
-
-  background: #0f172a;
-
-  color: white;
-
-  padding: 12px;
-
-  font-size: 14px;
-
+  width:100%;
+  height:220px;
+  background:#0f172a;
+  color:white;
 }
-
+small {color:#94a3b8}
+.scroll {overflow-x:auto}
 </style>
-
 </head>
-
 <body>
 
-<h1>AOZ VIDEO ANALYZER</h1>
-
-<p>Nation 385 Statistics System</p>
-
-<section>
-
-<h3>1. イベント選択</h3>
-
-<select id="event">
-
-<option>Void</option>
-
-<option>Frenzy</option>
-
-<option>Polar</option>
-
-<option>EW</option>
-
-<option>Wasteland</option>
-
-<option>DOD</option>
-
-</select>
-
-</section>
+<h1>AOZ POLAR ANALYZER</h1>
+<p>Nation 385 | Version 2.0</p>
 
 <section>
-
-<h3>2. 動画選択</h3>
-
+<h3>1. 動画選択</h3>
 <input type="file" id="file" accept="video/*">
-
 <video id="video" controls playsinline preload="auto"></video>
-
 </section>
 
 <section>
+<h3>2. イベント情報</h3>
+<label>開催日時</label><br>
+<input id="date" type="datetime-local"><br>
+<label>参加者数</label><br>
+<input id="participants" type="number" min="0"><br>
+<label>同盟順位</label><br>
+<input id="rank" type="number" min="1"><br>
+<label>同盟ポイント</label><br>
+<input id="alliancePoints" type="number" min="0">
+</section>
 
+<section>
 <h3>3. 動画解析</h3>
-
-<label>読み取り間隔（秒）</label>
-
+<label>読み取り間隔</label>
 <select id="interval">
-
-<option value="1">1秒</option>
-
-<option value="2" selected>2秒</option>
-
-<option value="3">3秒</option>
-
+<option value="0.5">0.5秒</option>
+<option value="1" selected>1秒</option>
+<option value="2">2秒</option>
 </select>
-
 <br>
-
 <button id="start" disabled>解析開始</button>
-
-<progress id="progress" value="0" max="100"></progress>
-
+<button id="stop" disabled>停止</button>
+<progress id="progress" max="100" value="0"></progress>
 <p id="status">動画を選択してください</p>
-
 </section>
 
 <section>
+<h3>4. プレイヤー集計</h3>
+<p id="count">0人</p>
+<small>空欄は未認識です。原本と照合してください。</small>
+<div class="scroll">
+<table>
+<thead>
+<tr>
+<th>No.</th>
+<th>Player</th>
+<th>Power</th>
+<th>Points</th>
+<th>削除</th>
+</tr>
+</thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
+<button id="add">行を追加</button>
+<button id="csv">CSV保存</button>
+<button id="copy">表をコピー</button>
+</section>
 
-<h3>4. 読み取り結果</h3>
-
-<textarea id="result"></textarea>
-
-<button id="copy">結果をコピー</button>
-
+<section>
+<h3>5. OCR原文</h3>
+<textarea id="raw" readonly></textarea>
 </section>
 
 <canvas id="canvas" hidden></canvas>
 
 <script>
-
-const file = document.getElementById("file");
-
-const video = document.getElementById("video");
-
-const canvas = document.getElementById("canvas");
-
+const $ = id => document.getElementById(id);
+const video = $("video");
+const canvas = $("canvas");
 const ctx = canvas.getContext("2d");
-
-const start = document.getElementById("start");
-
-const status = document.getElementById("status");
-
-const result = document.getElementById("result");
-
-const progress = document.getElementById("progress");
-
+let players = [];
+let stopped = false;
 let url;
 
-file.onchange = () => {
-
-  start.disabled = true;
-
-  if (!file.files.length) return;
-
+$("file").onchange = () => {
+  $("start").disabled = true;
+  if (!$("file").files.length) return;
   if (url) URL.revokeObjectURL(url);
-
-  url = URL.createObjectURL(file.files[0]);
-
+  url = URL.createObjectURL($("file").files[0]);
   video.src = url;
-
   video.load();
-
 };
 
 video.onloadedmetadata = () => {
-
-  status.textContent =
-
+  $("start").disabled = false;
+  $("status").textContent =
     "動画時間：" + video.duration.toFixed(1) + "秒";
-
-  start.disabled = false;
-
 };
 
 video.onerror = () => {
-
-  status.textContent = "動画を読み込めませんでした";
-
-  start.disabled = true;
-
+  $("status").textContent = "動画の読み込みに失敗しました";
 };
 
-function seek(time) {
-
-  return new Promise((resolve, reject) => {
-
-    if (Math.abs(video.currentTime - time) < 0.01 &&
-
-        video.readyState >= 2) {
-
+function seek(t) {
+  return new Promise((resolve,reject) => {
+    if (Math.abs(video.currentTime-t)<0.01 &&
+        video.readyState>=2) {
       resolve();
-
       return;
-
     }
-
     const done = () => {
-
       clearTimeout(timer);
-
-      video.removeEventListener("seeked", done);
-
+      video.removeEventListener("seeked",done);
       resolve();
-
     };
-
     const timer = setTimeout(() => {
-
-      video.removeEventListener("seeked", done);
-
-      reject(new Error("動画の読み取りがタイムアウトしました"));
-
-    }, 15000);
-
-    video.addEventListener("seeked", done);
-
-    video.currentTime = time;
-
+      video.removeEventListener("seeked",done);
+      reject(new Error("動画読み取りタイムアウト"));
+    },15000);
+    video.addEventListener("seeked",done);
+    video.currentTime=t;
   });
-
 }
 
-start.onclick = async () => {
+function crop(x,y,w,h) {
+  const vw=video.videoWidth;
+  const vh=video.videoHeight;
+  canvas.width=Math.round(vw*w*2);
+  canvas.height=Math.round(vh*h*2);
+  ctx.drawImage(
+    video,vw*x,vh*y,vw*w,vh*h,
+    0,0,canvas.width,canvas.height
+  );
+  const img=ctx.getImageData(
+    0,0,canvas.width,canvas.height
+  );
+  for(let i=0;i<img.data.length;i+=4){
+    const g=0.299*img.data[i]+
+      0.587*img.data[i+1]+
+      0.114*img.data[i+2];
+    const v=g>145?0:255;
+    img.data[i]=v;
+    img.data[i+1]=v;
+    img.data[i+2]=v;
+  }
+  ctx.putImageData(img,0,0);
+}
 
-  start.disabled = true;
+function number(s){
+  return s.replace(/[^\d]/g,"");
+}
 
-  file.disabled = true;
+function normalized(s){
+  return s.toLowerCase().replace(/[^a-z0-9]/g,"");
+}
 
-  video.pause();
+function merge(name,power,points){
+  name=name.trim();
+  if(!name || !power) return;
+  if(!/[a-zA-Z]/.test(name)) return;
+  const n=normalized(name);
+  if(!n) return;
 
-  result.value = "";
+  const old=players.find(p=>
+    normalized(p.name)===n && p.power===power
+  );
 
-  progress.value = 0;
+  if(old){
+    if(old.points==="" && points!==""){
+      old.points=points;
+    }
+  }else{
+    players.push({name,power,points});
+  }
+}
 
-  let worker;
+function render(){
+  const body=$("rows");
+  body.replaceChildren();
 
-  try {
+  players.forEach((p,i)=>{
+    const tr=document.createElement("tr");
+    const no=document.createElement("td");
+    no.textContent=i+1;
+    tr.appendChild(no);
 
-    status.textContent = "文字認識エンジンを準備中...";
+    ["name","power","points"].forEach(key=>{
+      const td=document.createElement("td");
+      const input=document.createElement("input");
+      input.value=p[key];
+      if(key!=="name") input.inputMode="numeric";
+      input.oninput=()=>p[key]=input.value;
+      td.appendChild(input);
+      tr.appendChild(td);
+    });
 
-    worker = await Tesseract.createWorker("eng");
+    const td=document.createElement("td");
+    const b=document.createElement("button");
+    b.textContent="×";
+    b.onclick=()=>{
+      players.splice(i,1);
+      render();
+    };
+    td.appendChild(b);
+    tr.appendChild(td);
+    body.appendChild(tr);
+  });
 
-    const interval = Number(
+  $("count").textContent=players.length+"件";
+}
 
-      document.getElementById("interval").value
+$("add").onclick=()=>{
+  players.push({name:"",power:"",points:""});
+  render();
+};
 
+function parse(data){
+  const lines=(data.lines||[]).map(l=>({
+    text:l.text.trim(),
+    y:(l.bbox.y0+l.bbox.y1)/2,
+    x:l.bbox.x0,
+    right:l.bbox.x1
+  }));
+
+  const left=lines.filter(l=>l.x<canvas.width*.54);
+  const right=lines.filter(l=>l.x>=canvas.width*.54);
+
+  const powers=left.filter(l=>
+    /\d{1,3}(?:[,. ]\d{3}){2,}/.test(l.text)
+  );
+
+  for(const p of powers){
+    const match=p.text.match(
+      /\d{1,3}(?:[,. ]\d{3}){2,}/
+    );
+    const power=number(match[0]);
+    if(power.length<7 || power.length>10) continue;
+
+    const candidates=left.filter(l=>
+      l.y<p.y &&
+      p.y-l.y<canvas.height*.065 &&
+      /[a-zA-Z]/.test(l.text) &&
+      !/\d{1,3}(?:[,. ]\d{3}){2,}/.test(l.text)
+    ).sort((a,b)=>b.y-a.y);
+
+    if(!candidates.length) continue;
+
+    const target=(candidates[0].y+p.y)/2;
+    const scores=right.filter(l=>
+      Math.abs(l.y-target)<canvas.height*.025
+    ).sort((a,b)=>
+      Math.abs(a.y-target)-Math.abs(b.y-target)
     );
 
-    const duration = video.duration;
-
-    const total = Math.ceil(duration / interval);
-
-    canvas.width = video.videoWidth;
-
-    canvas.height = video.videoHeight;
-
-    result.value = "Event: " +
-
-      document.getElementById("event").value + "\n";
-
-    for (let i = 0; i < total; i++) {
-
-      const t = Math.min(
-
-        i * interval + 0.1, duration - 0.01
-
-      );
-
-      status.textContent =
-
-        "解析中：" + (i + 1) + " / " + total;
-
-      await seek(Math.max(0, t));
-
-      ctx.drawImage(
-
-        video, 0, 0, canvas.width, canvas.height
-
-      );
-
-      const data = await worker.recognize(canvas);
-
-      result.value +=
-
-        "\n--- " + t.toFixed(1) + " sec ---\n" +
-
-        data.data.text + "\n";
-
-      progress.value = (i + 1) / total * 100;
-
+    let points="";
+    if(scores.length){
+      const text=scores[0].text;
+      if(/^[\d,. ]+$/.test(text)){
+        points=number(text);
+      }
+      if(/^[-—–]+$/.test(text)){
+        points="0";
+      }
     }
 
-    status.textContent = "解析完了！";
-
-  } catch (error) {
-
-    status.textContent = "エラー：" + error.message;
-
-  } finally {
-
-    if (worker) await worker.terminate();
-
-    start.disabled = false;
-
-    file.disabled = false;
-
+    merge(candidates[0].text,power,points);
   }
+}
 
+$("stop").onclick=()=>{stopped=true};
+
+$("start").onclick=async()=>{
+  stopped=false;
+  players=[];
+  render();
+  $("raw").value="";
+  $("start").disabled=true;
+  $("stop").disabled=false;
+  $("file").disabled=true;
+  $("progress").value=0;
+  video.pause();
+  let worker;
+
+  try{
+    $("status").textContent="OCR準備中...";
+    worker=await Tesseract.createWorker("eng");
+    await worker.setParameters({
+      tessedit_pageseg_mode:"11"
+    });
+
+    const step=Number($("interval").value);
+    const total=Math.ceil(video.duration/step);
+
+    for(let i=0;i<total && !stopped;i++){
+      const t=Math.max(0,Math.min(
+        i*step+.1,video.duration-.01
+      ));
+      await seek(t);
+
+      // 極地画面の名前・戦力・ポイント部分
+      crop(.242,.22,.58,.755);
+
+      const r=await worker.recognize(canvas);
+
+      $("raw").value+="\n--- "+
+        t.toFixed(1)+" sec ---\n"+
+        r.data.text;
+
+      parse(r.data);
+      render();
+
+      $("progress").value=(i+1)/total*100;
+      $("status").textContent=
+        "解析中："+(i+1)+"/"+total+
+        " | "+players.length+"件";
+    }
+
+    $("status").textContent=stopped?
+      "停止しました":"解析完了！";
+
+  }catch(e){
+    $("status").textContent="エラー："+e.message;
+  }finally{
+    if(worker) await worker.terminate();
+    $("start").disabled=false;
+    $("stop").disabled=true;
+    $("file").disabled=false;
+  }
 };
 
-document.getElementById("copy").onclick = async () => {
+function records(){
+  return [
+    ["Event","Date","Participants","AllianceRank",
+     "AlliancePoints","Player","Power","Points"],
+    ...players.map(p=>[
+      "Polar",$("date").value,
+      $("participants").value,$("rank").value,
+      $("alliancePoints").value,
+      p.name,p.power,p.points
+    ])
+  ];
+}
 
-  try {
+function safeCell(v){
+  const s=String(v);
+  return /^[=+\-@\t\r]/.test(s)?"'"+s:s;
+}
 
-    await navigator.clipboard.writeText(result.value);
+$("csv").onclick=()=>{
+  const text=records().map(row=>
+    row.map(v=>'"'+safeCell(v)
+      .replace(/"/g,'""')+'"').join(",")
+  ).join("\r\n");
 
-    status.textContent = "コピーしました";
-
-  } catch {
-
-    result.select();
-
-    status.textContent = "選択した結果をコピーしてください";
-
-  }
-
+  const blob=new Blob(
+    ["\uFEFF"+text],
+    {type:"text/csv;charset=utf-8"}
+  );
+  const link=document.createElement("a");
+  const u=URL.createObjectURL(blob);
+  link.href=u;
+  link.download="AOZ_Polar.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),30000);
 };
 
+$("copy").onclick=async()=>{
+  const text=records().map(r=>
+    r.map(safeCell).join("\t")
+  ).join("\n");
+  try{
+    await navigator.clipboard.writeText(text);
+    $("status").textContent="表をコピーしました";
+  }catch{
+    $("raw").value=text;
+    $("raw").select();
+    $("status").textContent="原文欄からコピーしてください";
+  }
+};
 </script>
-
 </body>
-
 </html>
