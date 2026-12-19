@@ -1,6 +1,6 @@
 'use strict';
 const AAMCloud=(()=>{
- const repo='JASMINE385ROX/aoz-stats',branch='aam-development',path='aam/public-report.json';
+ const repo='JASMINE385ROX/aoz-stats',branch='main',path='aam/public-report.json';
  const endpoint='https://api.github.com/repos/'+repo+'/contents/'+path;
  async function publish(report,token){
   if(!token.trim())throw Error('GitHub token required');

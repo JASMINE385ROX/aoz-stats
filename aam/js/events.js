@@ -2,6 +2,7 @@
 (()=>{
  const el=id=>document.getElementById(id);
  const status=t=>el('historyStatus').textContent=t;
+ const notice=t=>{const n=el('historyNotice');if(n)n.textContent=t;};
  const scope=()=>({nation:el('historyNation').value.trim(),alliance:el('historyAlliance').value.trim().toUpperCase()});
  const eventId=(s,event,date)=>JSON.stringify([s.nation,s.alliance,event,date]);
  function snapshot(){
@@ -10,10 +11,46 @@
   const rows=matrix();
   if(rows.some(r=>r.length!==13))throw Error('CSV列数エラー');
   const players=data.map((r,i)=>({playerId:r.playerId&&!r.identityConflict?r.playerId:null,name:r.name,power:r.power,points:r.points,participation:rows[i+1][9],review:needs(r),auto:r.auto,sourceImages:rows[i+1][12]}));
+  const reasons=[];if(players.some(p=>p.review))reasons.push('要確認行 '+players.filter(p=>p.review).length+'件');if(players.some(p=>p.participation==='Unknown'))reasons.push('参加不明');if(officialMembers()!==null&&officialMembers()!==data.length)reasons.push('公式メンバー数不一致');if(officialParticipants()!==null&&officialParticipants()!==data.filter(r=>typeof r.points==='number').length)reasons.push('公式参加者数不一致');if(layout==='B'&&num(el('alliancePoints').value)!==null&&num(el('alliancePoints').value)!==data.reduce((sum,r)=>sum+(typeof r.points==='number'?r.points:0),0))reasons.push('公式ポイント不一致');if(issues.length)reasons.push('診断警告 '+issues.length+'件');if(!regressionProtected)reasons.push('集計保護未確認');
   const ids=players.map(p=>p.playerId).filter(Boolean);if(new Set(ids).size!==ids.length)throw Error('プレイヤーIDが重複しています');
-  return {id:eventId(s,event,date),...s,event,date,savedAt:new Date().toISOString(),version:VERSION,players,rows,issues:[...issues],draft:(officialMembers()!==null&&officialMembers()!==data.length)||(officialParticipants()!==null&&officialParticipants()!==data.filter(r=>typeof r.points==='number').length)||(layout==='B'&&num(el('alliancePoints').value)!==null&&num(el('alliancePoints').value)!==data.reduce((sum,r)=>sum+(typeof r.points==='number'?r.points:0),0))||players.some(p=>p.review||p.participation==='Unknown')||issues.length>0||!regressionProtected};
+  return {id:eventId(s,event,date),...s,event,date,savedAt:new Date().toISOString(),version:VERSION,players,rows,reasons,issues:[...issues],draft:(officialMembers()!==null&&officialMembers()!==data.length)||(officialParticipants()!==null&&officialParticipants()!==data.filter(r=>typeof r.points==='number').length)||(layout==='B'&&num(el('alliancePoints').value)!==null&&num(el('alliancePoints').value)!==data.reduce((sum,r)=>sum+(typeof r.points==='number'?r.points:0),0))||players.some(p=>p.review||p.participation==='Unknown')||issues.length>0||!regressionProtected};
  }
  function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=async()=>{try{await fn()}catch(e){status(e.message)}};return b}
+ function editSaved(e,root){
+  const panel=document.createElement('div');root.append(panel);
+  const rows=e.players.map(p=>({...p}));const original=e.rows.map(r=>[...r]);
+  const note=document.createElement('p');note.textContent='名前・戦力・得点を確認してください。正式IDは名前変更時に解除します。';panel.append(note);
+  const controls=[];
+  for(const [i,p] of rows.entries()){
+   const line=document.createElement('div');line.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:8px 0';
+   const name=document.createElement('input');name.value=p.name;name.setAttribute('aria-label','名前 '+(i+1));
+   const power=document.createElement('input');power.value=p.power??'';power.setAttribute('aria-label','戦力 '+(i+1));
+   const points=document.createElement('input');points.value=p.points??'';points.setAttribute('aria-label','得点 '+(i+1));
+   const checked=document.createElement('input');checked.type='checkbox';checked.checked=!p.review&&p.participation!=='Unknown';
+   const label=document.createElement('label');label.append(checked,'確認済み');line.append(name,power,points,label);panel.append(line);controls.push({name,power,points,checked});
+   for(const input of [name,power,points])input.oninput=()=>{checked.checked=false};
+  }
+  panel.append(button('修正を保存・確定判定',async()=>{
+   const parse=v=>/^\d+$/.test(v)&&Number.isSafeInteger(Number(v))?Number(v):null;
+   for(const [i,c] of controls.entries()){
+    const p=rows[i],name=c.name.value.trim(),power=parse(c.power.value.trim()),raw=c.points.value.trim(),points=raw==='--'?'--':parse(raw);
+    if(name!==p.name)p.playerId=null;
+    Object.assign(p,{name,power,points,participation:points===null?'Unknown':points==='--'?'Absent':'Participated',review:!c.checked.checked||!name||power===null||points===null});
+    if(points!==e.players[i].points)p.auto=false;
+    const r=original[i+1];r[6]=name;r[7]=power??'';r[8]=points??'';r[9]=p.participation;r[10]=p.review?'YES':'';r[11]=p.auto?'YES':'';
+   }
+   const reasons=[];const header=original[1]||[];const expected=i=>String(header[i]??'').trim()===''?null:parse(String(header[i]).replaceAll(',',''));
+   const count=rows.filter(p=>p.participation==='Participated').length;
+   if(expected(2)!==null&&expected(2)!==count)reasons.push('公式参加者数不一致');
+   if(expected(3)!==null&&expected(3)!==rows.length)reasons.push('公式メンバー数不一致');
+   if(expected(5)!==null&&expected(5)!==rows.reduce((n,p)=>n+(typeof p.points==='number'?p.points:0),0))reasons.push('公式ポイント不一致');
+   if(rows.some(p=>p.review))reasons.push('要確認行 '+rows.filter(p=>p.review).length+'件');
+   const ids=rows.map(p=>p.playerId).filter(Boolean);if(new Set(ids).size!==ids.length)reasons.push('ID重複');
+   if(!reasons.length&&!confirm('全行と公式数値を確認し、過去の診断警告も確認済みとしてイベントを確定しますか？'))return;
+   await AAMDB.saveEvent({...e,players:rows,rows:original,reasons,draft:reasons.length>0,verifiedAt:reasons.length?null:new Date().toISOString()},true);
+   await refresh();notice(reasons.length?'✓ 修正保存（要確認）':'✓ イベント確定');window.dispatchEvent(new Event('aam-history-changed'));
+  }),button('閉じる',()=>panel.remove()));
+ }
  function exportEvent(e){const csv=e.rows.map(r=>r.map(x=>'"'+safeCell(x).replaceAll('"','""')+'"').join(',')).join('\r\n');downloadFile('\ufeff'+csv,'text/csv;charset=utf-8','aoz-history.csv')}
  async function refresh(){
   const list=await AAMDB.all('events');const root=el('historyList');root.replaceChildren();
@@ -24,18 +61,20 @@
    const count=e.players.filter(p=>p.participation==='Participated').length;
    const unknown=e.players.filter(p=>p.participation==='Unknown').length;
    s.textContent=e.date+' / '+e.event+' / '+e.nation+' '+e.alliance+' / '+count+'/'+e.players.length+'人 / 不明 '+unknown+' / '+(e.draft?'要確認':'保存済み');
-   d.append(s);
+   d.append(s);if(e.draft){const warning=document.createElement('p');warning.textContent='要確認理由：'+(e.reasons?.join(' / ')||'旧版保存データ：解析結果を再確認してください');d.append(warning)}
    const p=document.createElement('pre');p.textContent=e.players.map(p=>[p.name,p.power??'?',p.points??'?',p.participation,p.review?'要確認':''].join(' | ')).join('\n');d.append(p);
-   d.append(button('CSV出力',()=>exportEvent(e)),button('削除',async()=>{if(confirm('このイベント履歴を削除しますか？')){await AAMDB.remove('events',e.id);await refresh();window.dispatchEvent(new Event('aam-history-changed'))}}));root.append(d);
+   d.append(button('編集・確定',()=>{if(!d.querySelector('[aria-label="名前 1"]'))editSaved(e,d)}),button('CSV出力',()=>exportEvent(e)),button('削除',async()=>{if(confirm('このイベント履歴を削除しますか？')){await AAMDB.remove('events',e.id);await refresh();window.dispatchEvent(new Event('aam-history-changed'))}}));root.append(d);
   }
   status('保存イベント：'+list.length+'件（このブラウザ内）');
  }
  el('saveEvent').onclick=async()=>{try{
-  if(!exportOK())return;const e=snapshot();const old=await AAMDB.get('events',e.id);
+  notice('');if(!exportOK())return;const e=snapshot();const old=await AAMDB.get('events',e.id);
   if(old&&!confirm('同じ開催日時のイベントを上書きしますか？'))return;
-  await AAMDB.saveEvent(e,!!old);await refresh();window.dispatchEvent(new Event('aam-history-changed'));
- }catch(e){status('保存失敗：'+e.message)}};
+  if(!old){const nearby=(await AAMDB.all('events')).filter(x=>x.nation===e.nation&&x.alliance===e.alliance&&x.event===e.event&&x.date.slice(0,10)===e.date.slice(0,10));if(nearby.length&&!confirm('同日に同じ種類のイベントが保存されています：'+nearby.map(x=>x.date).join(', ')+'。別イベントとして保存しますか？'))return;}
+  await AAMDB.saveEvent(e,!!old);await refresh();notice('✓ 保存完了'+(e.draft?'（要確認）':''));window.dispatchEvent(new Event('aam-history-changed'));
+ }catch(e){notice('');status('保存失敗：'+e.message)}};
  el('historyFilter').oninput=()=>refresh().catch(e=>status(e.message));
  el('historyBackup').onclick=async()=>{try{const payload={schema:1,events:await AAMDB.all('events'),players:await AAMDB.all('players'),cities:await AAMDB.all('cities')};downloadFile(JSON.stringify(payload,null,2),'application/json','aam-history.json')}catch(e){status(e.message)}};
+ window.addEventListener('aam-history-changed',()=>refresh().catch(e=>status(e.message)));
  refresh().catch(e=>status('履歴読み込み失敗：'+e.message));
 })();
