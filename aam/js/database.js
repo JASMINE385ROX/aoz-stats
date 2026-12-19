@@ -3,8 +3,8 @@ const AAMDB=(()=>{
  let connection;
  function open(){
   if(!connection)connection=new Promise((resolve,reject)=>{
-   const q=indexedDB.open('aoz-alliance-manager',1);
-   q.onupgradeneeded=()=>{const db=q.result;db.createObjectStore('events',{keyPath:'id'});db.createObjectStore('players',{keyPath:'id'});db.createObjectStore('cities',{keyPath:'id'});};
+   const q=indexedDB.open('aoz-alliance-manager',2);
+   q.onupgradeneeded=e=>{const db=q.result;if(e.oldVersion<1){db.createObjectStore('events',{keyPath:'id'});db.createObjectStore('players',{keyPath:'id'});db.createObjectStore('cities',{keyPath:'id'});}if(e.oldVersion<2)db.createObjectStore('schedules',{keyPath:'id'});};
    q.onsuccess=()=>{q.result.onversionchange=()=>{q.result.close();connection=null};resolve(q.result)};
    q.onerror=()=>{connection=null;reject(q.error)};
    q.onblocked=()=>{connection=null;reject(new Error('別のタブを閉じてください'))};
@@ -29,8 +29,8 @@ const AAMDB=(()=>{
  });
  const setDisplayName=(id,displayName)=>transaction(['players'],'readwrite',tx=>{const store=tx.objectStore('players'),q=store.get(id);q.onsuccess=()=>{const old=q.result||{id,names:[],firstSeen:'',lastSeen:''};store.put({...old,displayName})}});
  const updateMember=(id,fields)=>transaction(['players'],'readwrite',tx=>{const store=tx.objectStore('players'),q=store.get(id);q.onsuccess=()=>{const old=q.result||{id,names:[],firstSeen:'',lastSeen:''};store.put({...old,...fields,id})}});
- const restore=payload=>transaction(['events','players','cities'],'readwrite',tx=>{for(const key of ['events','players','cities']){const store=tx.objectStore(key);store.clear();for(const record of payload[key])store.add(record)}});
+ const restore=payload=>transaction(['events','players','cities','schedules'],'readwrite',tx=>{for(const key of ['events','players','cities']){const store=tx.objectStore(key);store.clear();for(const record of payload[key]||[])store.add(record)}});
  const updateMembers=records=>transaction(['players'],'readwrite',tx=>{const store=tx.objectStore('players');for(const {id,...fields} of records){const q=store.get(id);q.onsuccess=()=>store.put({names:[],...q.result,...fields,id})}});
  const saveCity=city=>transaction(['cities'],'readwrite',tx=>tx.objectStore('cities').put(city));
- return {all,get,remove,saveEvent,setDisplayName,updateMember,updateMembers,saveCity,restore};
+ const saveSchedule=r=>transaction(['schedules'],'readwrite',tx=>tx.objectStore('schedules').put(r));return {saveSchedule,all,get,remove,saveEvent,setDisplayName,updateMember,updateMembers,saveCity,restore};
 })();
