@@ -26,14 +26,14 @@
    s.textContent=e.date+' / '+e.event+' / '+e.nation+' '+e.alliance+' / '+count+'/'+e.players.length+'人 / 不明 '+unknown+' / '+(e.draft?'要確認':'保存済み');
    d.append(s);
    const p=document.createElement('pre');p.textContent=e.players.map(p=>[p.name,p.power??'?',p.points??'?',p.participation,p.review?'要確認':''].join(' | ')).join('\n');d.append(p);
-   d.append(button('CSV出力',()=>exportEvent(e)),button('削除',async()=>{if(confirm('このイベント履歴を削除しますか？')){await AAMDB.remove('events',e.id);await refresh()}}));root.append(d);
+   d.append(button('CSV出力',()=>exportEvent(e)),button('削除',async()=>{if(confirm('このイベント履歴を削除しますか？')){await AAMDB.remove('events',e.id);await refresh();window.dispatchEvent(new Event('aam-history-changed'))}}));root.append(d);
   }
   status('保存イベント：'+list.length+'件（このブラウザ内）');
  }
  el('saveEvent').onclick=async()=>{try{
   if(!exportOK())return;const e=snapshot();const old=await AAMDB.get('events',e.id);
   if(old&&!confirm('同じ開催日時のイベントを上書きしますか？'))return;
-  await AAMDB.saveEvent(e,!!old);await refresh();
+  await AAMDB.saveEvent(e,!!old);await refresh();window.dispatchEvent(new Event('aam-history-changed'));
  }catch(e){status('保存失敗：'+e.message)}};
  el('historyFilter').oninput=()=>refresh().catch(e=>status(e.message));
  el('historyBackup').onclick=async()=>{try{const payload={schema:1,events:await AAMDB.all('events'),players:await AAMDB.all('players'),cities:await AAMDB.all('cities')};downloadFile(JSON.stringify(payload,null,2),'application/json','aam-history.json')}catch(e){status(e.message)}};
