@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AOZ Analyzer V4.5</title>
+<title>AOZ Analyzer V4.6</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <style>
 body{background:#101827;color:#eef4ff;font:16px system-ui;margin:16px}
@@ -25,7 +25,7 @@ pre{white-space:pre-wrap;max-height:240px;overflow:auto}
 </head>
 <body>
 
-<h1>AOZ Analyzer V4.5</h1>
+<h1>AOZ Analyzer V4.6</h1>
 
 <section>
 <h2>1. 動画を選択</h2>
@@ -91,7 +91,6 @@ let merged=0;
 let recovered=0;
 let autoAbsent=0;
 let boundary=null;
-let frames=[];
 
 const fields={
  event:'イベント',
@@ -252,16 +251,76 @@ function similarity(a,b){
  Math.max(a.length,b.length);
 }
 
-function sameScore(a,b){
- return a!==null&&b!==null&&a===b;
-}
-
 function compatibleScore(a,b){
  return a===null||b===null||a===b;
 }
 
-// 同じ動画内でのみ重複照合
+// 戦力の先頭1桁が欠落している可能性
+function missingPowerDigit(a,b){
+ if(a===null||b===null||a===b)return false;
+
+ let x=String(a);
+ let y=String(b);
+
+ let long=x.length>y.length?x:y;
+ let short=x.length>y.length?y:x;
+
+ return short.length>=7&&
+ long.length===short.length+1&&
+ long.endsWith(short);
+}
+
+// 名前の先頭1文字が欠落している可能性
+function missingNameLetter(a,b){
+ let x=norm(a);
+ let y=norm(b);
+
+ let long=x.length>y.length?x:y;
+ let short=x.length>y.length?y:x;
+
+ return short.length>=5&&
+ long.length===short.length+1&&
+ long.endsWith(short);
+}
+
+// 動画内での出現位置と時間を照合
+function nearbyObservation(a,b){
+
+ let A=a.observations||[{time:a.time,y:a.y}];
+ let B=b.observations||[{time:b.time,y:b.y}];
+
+ return A.some(x=>B.some(y=>
+ Math.abs(x.time-y.time)<=3
+ ));
+}
+
+function samePosition(a,b){
+
+ let A=a.observations||[{time:a.time,y:a.y}];
+ let B=b.observations||[{time:b.time,y:b.y}];
+
+ return A.some(x=>B.some(y=>
+ Math.abs(x.time-y.time)<.15&&
+ Math.abs(x.y-y.y)<.025
+ ));
+}
+
+// 同じフレームに別々の行として存在する場合
+function separatePositions(a,b){
+
+ let A=a.observations||[{time:a.time,y:a.y}];
+ let B=b.observations||[{time:b.time,y:b.y}];
+
+ return A.some(x=>B.some(y=>
+ Math.abs(x.time-y.time)<.15&&
+ Math.abs(x.y-y.y)>.055
+ ));
+}
+
+// 同じ動画内でのみ重複判定
 function isDuplicate(a,b){
+
+ if(separatePositions(a,b))return false;
 
  let sim=similarity(a.name,b.name);
 
@@ -270,13 +329,15 @@ function isDuplicate(a,b){
  b.power!==null&&
  a.power===b.power;
 
- let nearby=Math.abs(a.time-b.time)<=3;
+ let nearby=nearbyObservation(a,b);
+ let samePlace=samePosition(a,b);
 
- let samePosition=
- Math.abs(a.time-b.time)<.15&&
- Math.abs(a.y-b.y)<.025;
+ let unknownA=a.name.startsWith('Unknown_');
+ let unknownB=b.name.startsWith('Unknown_');
 
- if(norm(a.name)&&norm(a.name)===norm(b.name)){
+ if(!unknownA&&!unknownB&&
+ norm(a.name)&&
+ norm(a.name)===norm(b.name)){
  return true;
  }
 
@@ -284,21 +345,36 @@ function isDuplicate(a,b){
  return false;
  }
 
- if(samePosition&&powerMatch){
+ if(samePlace&&powerMatch){
  return true;
  }
 
- if(powerMatch&&nearby&&sim>=.35){
+ if(powerMatch&&nearby&&sim>=.35&&
+ !unknownA&&!unknownB){
  return true;
  }
 
- if(powerMatch&&sim>=.65){
+ if(powerMatch&&sim>=.65&&
+ !unknownA&&!unknownB){
  return true;
  }
 
  if(powerMatch&&nearby&&
  typeof a.points==='number'&&
- sameScore(a.points,b.points)){
+ a.points===b.points){
+ return true;
+ }
+
+ // V4.6：名前と戦力の先頭欠落
+ if(nearby&&
+ missingPowerDigit(a.power,b.power)&&
+ missingNameLetter(a.name,b.name)){
+ return true;
+ }
+
+ // 同じ位置で名前がほぼ一致する場合
+ if(samePlace&&sim>=.85&&
+ missingPowerDigit(a.power,b.power)){
  return true;
  }
 
@@ -318,28 +394,82 @@ function vote(values){
  .sort((a,b)=>b[1]-a[1])[0][0];
 }
 
+// 戦力の桁落ちを補正
+function bestPower(values){
+
+ if(!values.length)return null;
+
+ let base=vote(values);
+
+ let longer=values.filter(x=>
+ String(x).length===String(base).length+1&&
+ missingPowerDigit(x,base)
+ );
+
+ // 実際に認識された長い数値のみ候補にする
+ if(longer.length){
+ let unique=[...new Set(longer)];
+ if(unique.length===1)return unique[0];
+ }
+
+ return base;
+}
+
+// 名前の欠落を補正
 function bestName(names){
+
+ let valid=names.filter(n=>
+ !n.startsWith('Unknown_')
+ );
+
+ if(!valid.length)valid=names;
+
  let counts=new Map();
 
- for(let n of names){
+ for(let n of valid){
  counts.set(n,(counts.get(n)||0)+1);
  }
 
- return [...counts.entries()]
+ let base=[...counts.entries()]
  .sort((a,b)=>
  b[1]-a[1]||
  norm(b[0]).length-norm(a[0]).length
  )[0][0];
+
+ let longer=valid.filter(n=>
+ norm(n).length>norm(base).length&&
+ missingNameLetter(n,base)
+ );
+
+ if(longer.length){
+ return vote(longer);
+ }
+
+ return base;
 }
 
 function mergeRow(a,b){
 
+ let oldName=a.name;
+ let oldPower=a.power;
+
+ let corrected=
+ missingPowerDigit(a.power,b.power)&&
+ (missingNameLetter(a.name,b.name)||
+ samePosition(a,b));
+
  a.names.push(...b.names);
  a.powers.push(...b.powers);
  a.scores.push(...b.scores);
+ a.observations.push(...b.observations);
 
  a.name=bestName(a.names);
- a.power=vote(a.powers);
+ a.power=corrected||a.corrected||b.corrected?
+ bestPower(a.powers):vote(a.powers);
+
+ a.corrected=Boolean(
+ corrected||a.corrected||b.corrected
+ );
 
  let distinct=[...new Set(a.scores)];
 
@@ -354,8 +484,12 @@ function mergeRow(a,b){
 
  merged++;
 
+ if(oldName!==b.name||oldPower!==b.power){
+
  $('log').textContent+=
- `重複統合: ${b.name} → ${a.name}\n`;
+ `重複統合: ${oldName} (${oldPower}) + ${b.name} (${b.power}) → ${a.name} (${a.power})\n`;
+
+ }
 }
 
 function addRow(n,p,s,t,y){
@@ -374,7 +508,9 @@ function addRow(n,p,s,t,y){
  conflict:false,
  time:t,
  y:y,
- inferred:false
+ observations:[{time:t,y:y}],
+ inferred:false,
+ corrected:false
  };
 
  let found=data.find(r=>isDuplicate(r,row));
@@ -390,6 +526,11 @@ function addRow(n,p,s,t,y){
 
 function deduplicate(){
 
+ let changed=true;
+
+ while(changed){
+
+ changed=false;
  let result=[];
 
  for(let r of data){
@@ -398,12 +539,14 @@ function deduplicate(){
 
  if(found){
  mergeRow(found,r);
+ changed=true;
  }else{
  result.push(r);
  }
  }
 
  data=result;
+ }
 }
 
 function lines(d){
@@ -522,7 +665,6 @@ function participantCount(){
  ).length;
 }
 
-// 得点欄から未検出の行を探す
 async function recoverFrame(w,t){
 
  await seek(t);
@@ -583,9 +725,6 @@ async function recoverFrame(w,t){
  }
  }
 
- // 装飾文字で名前認識に失敗した場合
- // 得点と戦力を残して確認可能にする
-
  if(power===null)continue;
 
  if(!name){
@@ -593,7 +732,7 @@ async function recoverFrame(w,t){
  let existing=data.find(r=>
  r.power===power&&
  r.points===score&&
- Math.abs(r.time-t)<=3
+ samePosition(r,{time:t,y:center})
  );
 
  if(existing)continue;
@@ -680,10 +819,45 @@ function ordered(){
  return [...positive,...unknown,...absent];
 }
 
+// 統合できなかった類似行を確認対象にする
+function markPossibleDuplicates(){
+
+ for(let r of data){
+ r.possibleDuplicate=false;
+ }
+
+ for(let i=0;i<data.length;i++){
+ for(let j=i+1;j<data.length;j++){
+
+ let a=data[i];
+ let b=data[j];
+
+ if(separatePositions(a,b))continue;
+
+ let sim=similarity(a.name,b.name);
+
+ let samePower=
+ a.power!==null&&a.power===b.power;
+
+ let powerRelated=
+ samePower||missingPowerDigit(a.power,b.power);
+
+ if(compatibleScore(a.points,b.points)&&
+ nearbyObservation(a,b)&&
+ powerRelated&&sim>=.65){
+
+ a.possibleDuplicate=true;
+ b.possibleDuplicate=true;
+ }
+ }
+ }
+}
+
 function needsReview(r){
  return r.points===null||
  r.conflict||
  r.power===null||
+ r.possibleDuplicate||
  r.name.startsWith('Unknown_');
 }
 
@@ -724,8 +898,11 @@ function summary(){
 
  $('warning').textContent=messages.join(' / ');
 
+ let corrected=data.filter(r=>r.corrected).length;
+
  $('recovery').textContent=
  `重複統合 ${merged}回 / `+
+ `桁落ち補正 ${corrected}人 / `+
  `再解析復元 ${recovered}人 / `+
  `不参加自動補完 ${autoAbsent}人`;
 }
@@ -765,6 +942,7 @@ function render(){
 
  if(k==='power'){
  r.powers=r.power===null?[]:[r.power];
+ r.corrected=false;
  }
 
  if(k==='points'){
@@ -773,7 +951,8 @@ function render(){
  r.inferred=false;
  }
 
- summary();
+ markPossibleDuplicates();
+ render();
  };
 
  td.append(i);
@@ -787,6 +966,7 @@ function render(){
 
  b.onclick=()=>{
  data=data.filter(x=>x!==r);
+ markPossibleDuplicates();
  render();
  };
 
@@ -808,7 +988,6 @@ $('start').onclick=async()=>{
  recovered=0;
  autoAbsent=0;
  boundary=null;
- frames=[];
  data=[];
 
  $('start').disabled=true;
@@ -901,6 +1080,7 @@ $('start').onclick=async()=>{
 
  deduplicate();
  autoFillAbsent();
+ markPossibleDuplicates();
 
  $('bar').value=1;
 
@@ -943,6 +1123,9 @@ $('add').onclick=()=>{
  scores:[],
  conflict:false,
  inferred:false,
+ corrected:false,
+ possibleDuplicate:false,
+ observations:[],
  time:Infinity,
  y:0
  });
@@ -985,6 +1168,8 @@ function matrix(){
 
 $('csv').onclick=()=>{
 
+ if(busy)return;
+
  let s=matrix().map(r=>
  r.map(x=>
  '"'+String(x).replaceAll('"','""')+'"'
@@ -1002,6 +1187,8 @@ $('csv').onclick=()=>{
 };
 
 $('copy').onclick=async()=>{
+
+ if(busy)return;
 
  try{
 
