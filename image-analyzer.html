@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AOZ Image Analyzer V2.2</title>
+<title>AOZ Image Analyzer V2.3</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <style>
 body{background:#101827;color:#eef4ff;font:16px system-ui;margin:16px}
@@ -33,14 +33,17 @@ pre{white-space:pre-wrap;max-height:300px;overflow:auto}
 </head>
 <body>
 
-<h1>AOZ Image Analyzer V2.2</h1>
+<h1>AOZ Image Analyzer V2.3</h1>
 
 <section>
 <h2>1. スクリーンショット</h2>
+
 <input id="files" type="file" accept="image/*" multiple>
+
 <p><small>
 同じイベントの画像を得点順に並べてください。
 隣の画像と1〜3人重複させてください。
+メンバー数・画像枚数に固定値はありません。
 </small></p>
 
 <div id="thumbs"></div>
@@ -54,7 +57,9 @@ pre{white-space:pre-wrap;max-height:300px;overflow:auto}
 
 <button id="start">解析開始</button>
 <button id="stop">停止</button>
+
 <progress id="bar" max="1" value="0"></progress>
+
 <p id="status">画像を選択してください</p>
 <p id="timer"></p>
 </section>
@@ -66,12 +71,14 @@ pre{white-space:pre-wrap;max-height:300px;overflow:auto}
 
 <section>
 <h2>3. 集計結果</h2>
+
 <div id="stats" class="stats"></div>
+
 <p id="warning" class="warn"></p>
 
 <small>
---：不参加 / 0：得点なし /
-空欄：未認識 / AUTO：不参加自動入力
+--：不参加 / 0：参加・得点なし /
+空欄：未認識 / AUTO：自動入力
 </small>
 
 <p>
@@ -130,8 +137,8 @@ const ctx=canvas.getContext('2d',{
 const fields={
   event:'イベント',
   date:'開催日時',
-  participants:'参加者数',
-  members:'同盟メンバー数',
+  participants:'公式参加者数',
+  members:'公式メンバー数',
   rank:'同盟順位',
   alliancePoints:'同盟ポイント'
 };
@@ -175,6 +182,7 @@ let busy=false;
 let cancel=false;
 let complete=false;
 let layout=null;
+
 let merged=0;
 let sequence=0;
 let absentMode=false;
@@ -183,6 +191,10 @@ let autoEnabled=true;
 let startedAt=0;
 let previousPage=[];
 let skippedOCR=0;
+
+let recoveredRows=0;
+let visualDashCount=0;
+let pageGaps=0;
 
 function log(s){
   $('log').textContent+=s+'\n';
@@ -200,24 +212,29 @@ for(const [k,l] of Object.entries(fields)){
     let empty=document.createElement('option');
     empty.value='';
     empty.textContent='未認識';
+
     i.append(empty);
 
     for(let e of events){
 
       let o=document.createElement('option');
+
       o.value=e[0];
       o.textContent=e[0];
+
       i.append(o);
     }
 
   }else{
 
     i=document.createElement('input');
-    i.placeholder='未認識';
+
+    i.placeholder='未認識・不明';
   }
 
   p.id='field_'+k;
   p.textContent=l+'：';
+
   i.id=k;
 
   i.onchange=()=>{
@@ -235,6 +252,7 @@ for(const [k,l] of Object.entries(fields)){
   };
 
   p.append(i);
+
   $('meta').append(p);
 }
 
@@ -260,12 +278,17 @@ function reset(){
 
   complete=false;
   layout=null;
+
   merged=0;
   sequence=0;
   absentMode=false;
   absentBoundary=null;
   previousPage=[];
   skippedOCR=0;
+
+  recoveredRows=0;
+  visualDashCount=0;
+  pageGaps=0;
 
   for(let k in fields){
     $(k).value='';
@@ -281,17 +304,21 @@ function reset(){
 function thumbnails(){
 
   let d=$('thumbs');
+
   d.replaceChildren();
 
   files.forEach((f,i)=>{
 
     let box=document.createElement('div');
+
     box.className='thumb';
 
     let im=document.createElement('img');
+
     im.src=f.url;
 
     let label=document.createElement('span');
+
     label.textContent=`画像 ${i+1}`;
 
     box.append(im,label);
@@ -299,6 +326,7 @@ function thumbnails(){
     for(let delta of [-1,1]){
 
       let b=document.createElement('button');
+
       b.textContent=delta<0?'←':'→';
 
       b.disabled=
@@ -330,7 +358,9 @@ $('files').onchange=()=>{
 
   if(busy)return;
 
-  files.forEach(f=>URL.revokeObjectURL(f.url));
+  files.forEach(f=>
+    URL.revokeObjectURL(f.url)
+  );
 
   files=[...$('files').files].map(f=>({
     name:f.name,
@@ -348,6 +378,7 @@ $('files').onchange=()=>{
 async function load(f){
 
   let im=new Image();
+
   im.src=f.url;
 
   await im.decode();
@@ -548,6 +579,12 @@ async function read(w,c,white='',psm='7'){
   };
 }
 
+/*
+イベント情報認識
+人数は画像から取得する
+固定人数は使用しない
+*/
+
 async function header(w,page){
 
   let r=await read(
@@ -577,6 +614,7 @@ async function header(w,page){
     }
 
     $('event').value=e[0];
+
     layout=e[1];
 
     showFields();
@@ -636,13 +674,7 @@ async function header(w,page){
       if(n===null)continue;
 
       if(
-        (k==='members'||k==='participants')&&
-        (n<1||n>300)
-      )continue;
-
-      if(
-        k==='rank'&&
-        (n<1||n>10000)
+        k==='rank'&&n<1
       )continue;
 
       vals.push({
@@ -673,10 +705,10 @@ async function header(w,page){
 }
 
 /*
-V2.1の枠線検出を維持
+V2.1・V2.2の枠線検出
 */
 
-function detect(){
+function detectOriginal(){
 
   let h=canvas.height;
 
@@ -750,11 +782,149 @@ function detect(){
     }
   }
 
-  return ys;
+  return {
+    ys,
+    phase:best,
+    d
+  };
+}
+
+/*
+V2.3
+枠線が弱い行の補完
+
+名前・戦力の文字領域が
+両方存在する場合だけ候補とする
+*/
+
+function inkCount(x,y,w,h){
+
+  x=Math.round(x);
+  y=Math.round(y);
+  w=Math.round(w);
+  h=Math.round(h);
+
+  if(
+    x<0||y<0||
+    x+w>canvas.width||
+    y+h>canvas.height
+  )return 0;
+
+  let p=ctx.getImageData(
+    x,y,w,h
+  ).data;
+
+  let count=0;
+
+  for(let i=0;i<p.length;i+=4){
+
+    let r=p[i];
+    let g=p[i+1];
+    let b=p[i+2];
+
+    let bright=
+      r*.299+g*.587+b*.114;
+
+    if(
+      bright>145||
+      (
+        g>85&&
+        g>r*1.2&&
+        g>b*1.15
+      )
+    ){
+
+      count++;
+    }
+  }
+
+  return count;
+}
+
+function validRow(y){
+
+  if(y<337)return false;
+
+  if(
+    y+108>=Math.min(
+      canvas.height-12,
+      1493
+    )
+  )return false;
+
+  let nameInk=inkCount(
+    248,y+25,390,40
+  );
+
+  let powerInk=inkCount(
+    292,y+66,250,39
+  );
+
+  return nameInk>=12&&
+    powerInk>=45;
+}
+
+function detect(){
+
+  let base=detectOriginal();
+
+  let ys=[...base.ys];
+
+  /*
+  元の検出行は削除しない
+  */
+
+  if(!ys.length)return ys;
+
+  let anchor=ys[0];
+
+  while(anchor-143>=337){
+
+    anchor-=143;
+  }
+
+  for(
+    let y=anchor;
+    y+108<Math.min(
+      canvas.height-12,1493
+    );
+    y+=143
+  ){
+
+    if(ys.some(z=>Math.abs(z-y)<18)){
+      continue;
+    }
+
+    let best=y;
+
+    for(let k=y-5;k<=y+5;k++){
+
+      if(k<337)continue;
+
+      if(base.d[k]>base.d[best]){
+
+        best=k;
+      }
+    }
+
+    if(validRow(best)){
+
+      ys.push(best);
+
+      recoveredRows++;
+
+      log(
+        '枠線補完：y='+best
+      );
+    }
+  }
+
+  return ys.sort((a,b)=>a-b);
 }
 
 /*
 画像特徴による重複判定
+V2.2方式を維持
 */
 
 function fingerprint(y){
@@ -1158,10 +1328,165 @@ async function readIdentity(w,y){
 }
 
 /*
+V2.3
+--の画像形状認識
+
+得点欄全体を調べる。
+横に短く、縦に薄く、
+中央にある文字だけを判定。
+
+0や1、その他の数字とは区別する。
+*/
+
+function detectDash(y){
+
+  const x0=645;
+  const y0=Math.round(y+39);
+  const width=200;
+  const height=46;
+
+  if(
+    y0<0||
+    y0+height>canvas.height
+  )return false;
+
+  let p=ctx.getImageData(
+    x0,y0,width,height
+  ).data;
+
+  let mask=new Uint8Array(
+    width*height
+  );
+
+  let minX=width;
+  let maxX=-1;
+  let minY=height;
+  let maxY=-1;
+
+  let total=0;
+
+  for(let yy=0;yy<height;yy++){
+
+    for(let xx=0;xx<width;xx++){
+
+      let i=(yy*width+xx)*4;
+
+      let r=p[i];
+      let g=p[i+1];
+      let b=p[i+2];
+
+      let lum=
+        r*.299+g*.587+b*.114;
+
+      if(lum>=145){
+
+        mask[yy*width+xx]=1;
+
+        minX=Math.min(minX,xx);
+        maxX=Math.max(maxX,xx);
+        minY=Math.min(minY,yy);
+        maxY=Math.max(maxY,yy);
+
+        total++;
+      }
+    }
+  }
+
+  if(!total)return false;
+
+  let bw=maxX-minX+1;
+  let bh=maxY-minY+1;
+
+  let centerX=
+    x0+(minX+maxX)/2;
+
+  let centerY=
+    y0+(minY+maxY)/2;
+
+  if(bw<8||bw>23)return false;
+
+  if(bh<1||bh>6)return false;
+
+  if(bw/bh<2.5)return false;
+
+  if(Math.abs(centerX-728)>9){
+    return false;
+  }
+
+  if(Math.abs(centerY-(y+62))>8){
+    return false;
+  }
+
+  if(total<10||total>110){
+    return false;
+  }
+
+  let columns=[];
+
+  for(let xx=minX;xx<=maxX;xx++){
+
+    let count=0;
+
+    for(let yy=minY;yy<=maxY;yy++){
+
+      count+=mask[yy*width+xx];
+    }
+
+    columns.push(count>0);
+  }
+
+  let groups=0;
+  let active=false;
+
+  for(let v of columns){
+
+    if(v&&!active){
+
+      groups++;
+      active=true;
+
+    }else if(!v){
+
+      active=false;
+    }
+  }
+
+  if(groups<1||groups>2){
+    return false;
+  }
+
+  let density=total/(bw*bh);
+
+  return density>=.35;
+}
+
+/*
 得点認識
+
+画像形状で--が確定した場合は
+OCRを省略する。
+それ以外はV2.2方式。
 */
 
 async function readScore(w,y){
+
+  if(detectDash(y)){
+
+    visualDashCount++;
+    skippedOCR++;
+
+    log(
+      '横線画像認識：y='+y+' / --'
+    );
+
+    return {
+      points:'--',
+      confidence:100,
+      candidates:['--'],
+      confirmedDash:true,
+      visual:true
+    };
+  }
 
   let q=await read(
     w,
@@ -1212,7 +1537,8 @@ async function readScore(w,y){
     points:result.value,
     confidence:result.confidence,
     candidates:result.candidates,
-    confirmedDash:result.value==='--'
+    confirmedDash:result.value==='--',
+    visual:false
   };
 }
 
@@ -1234,6 +1560,7 @@ function makeRow(o){
     powerConfidence:o.powerConfidence,
     scoreConfidence:o.scoreConfidence,
     auto:o.auto,
+    visualDash:!!o.visualDash,
     conflict:!o.auto&&
       unique(o.scoreCandidates||[]).length>1,
     possible:false,
@@ -1255,6 +1582,9 @@ function combine(a,b){
   a.names.push(...b.names);
   a.powers.push(...b.powers);
   a.scores.push(...b.scores);
+
+  a.visualDash=
+    a.visualDash||b.visualDash;
 
   a.scoreCandidates=unique([
     ...a.scoreCandidates,
@@ -1309,6 +1639,11 @@ function combine(a,b){
     a.points=b.points;
   }
 
+  a.scoreConfidence=Math.max(
+    a.scoreConfidence||0,
+    b.scoreConfidence||0
+  );
+
   a.conflict=
     unique(a.scores).length>1||
     unique(a.scoreCandidates).length>1;
@@ -1326,14 +1661,50 @@ function combine(a,b){
 }
 
 /*
-V2.2
-不参加モードは一度開始したら
-解析終了まで解除しない
+不参加開始位置
+
+公式参加者数は照合用。
+人数だけで強制的に
+不参加へ切り替えない。
 */
+
+function officialParticipants(){
+
+  if(!layout)return null;
+
+  if(
+    !layouts[layout].some(
+      x=>x[0]==='participants'
+    )
+  )return null;
+
+  return num(
+    $('participants').value
+  );
+}
+
+function officialMembers(){
+
+  if(!layout)return null;
+
+  if(
+    !layouts[layout].some(
+      x=>x[0]==='members'
+    )
+  )return null;
+
+  return num(
+    $('members').value
+  );
+}
 
 function beginAbsent(page,y,row){
 
   if(absentMode)return;
+
+  let index=data.indexOf(row);
+
+  if(index<0)return;
 
   absentMode=true;
 
@@ -1343,15 +1714,26 @@ function beginAbsent(page,y,row){
     rowId:row.id
   };
 
+  let official=officialParticipants();
+
   log(
     '不参加領域開始：画像'+
-    (page+1)+' / '+row.name
+    (page+1)+
+    ' / No.'+(index+1)+
+    ' / '+row.name
   );
-}
 
-/*
-不参加自動入力
-*/
+  if(
+    official!==null&&
+    index!==official
+  ){
+
+    log(
+      '公式参加者数との境界差：'+
+      (index-official)
+    );
+  }
+}
 
 function setAbsent(r){
 
@@ -1369,8 +1751,9 @@ function setAbsent(r){
 }
 
 /*
-解析終了時の最終確認
-最初の--以降をすべて--にする
+最終不参加処理
+人数を固定しない。
+検出された境界から最後まで。
 */
 
 function finalizeAbsent(){
@@ -1397,7 +1780,43 @@ function finalizeAbsent(){
       :Math.min(index,firstDash);
   }
 
-  if(index<0)return;
+  if(index<0){
+
+    let official=officialParticipants();
+
+    if(
+      official!==null&&
+      data.length>official
+    ){
+
+      issues.push(
+        '不参加開始位置を検出できませんでした'
+      );
+    }
+
+    return;
+  }
+
+  let official=officialParticipants();
+
+  /*
+  公式参加者数と画像上の境界が
+  一致しない場合は警告する。
+
+  固定人数で行の追加・削除はしない。
+  */
+
+  if(
+    official!==null&&
+    official!==index
+  ){
+
+    issues.push(
+      '不参加境界要確認：公式参加者'+
+      official+'人 / 検出境界 No.'+
+      (index+1)
+    );
+  }
 
   for(let i=index;i<data.length;i++){
 
@@ -1434,14 +1853,23 @@ async function parse(w,page){
     return;
   }
 
+  log(
+    '画像'+(page+1)+
+    '：検出枠 '+ys.length
+  );
+
   let current=ys.map(y=>({
     y,
     fp:fingerprint(y)
   }));
 
+  let hadPrevious=previousPage.length>0;
+
   let overlap=overlapMap(current);
 
   let pageRows=[];
+
+  let matchedOnPage=0;
 
   for(let j=0;j<current.length&&!cancel;j++){
 
@@ -1457,11 +1885,6 @@ async function parse(w,page){
       Math.floor(
         (Date.now()-startedAt)/1000
       )+'秒';
-
-    /*
-    画像の重複行を再利用
-    得点獲得者を上書きしない
-    */
 
     let known=overlap.get(j);
 
@@ -1480,10 +1903,43 @@ async function parse(w,page){
 
       merged++;
       skippedOCR+=3;
+      matchedOnPage++;
+
+      /*
+      重複行で未認識の得点が
+      横線だった場合は補完する。
+      */
+
+      if(
+        known.points===null&&
+        detectDash(y)
+      ){
+
+        known.points='--';
+        known.scores=['--'];
+        known.scoreCandidates=['--'];
+        known.scoreConfidence=100;
+        known.visualDash=true;
+        known.auto=false;
+
+        visualDashCount++;
+
+        known.low=
+          known.nameConfidence<75||
+          known.powerConfidence<75;
+
+        if(autoEnabled&&!absentMode){
+
+          beginAbsent(
+            page,y,known
+          );
+        }
+      }
 
       pageRows.push({
         fp,
-        row:known
+        row:known,
+        overlap:true
       });
 
       log(
@@ -1493,25 +1949,21 @@ async function parse(w,page){
       continue;
     }
 
-    /*
-    名前と戦力は常に認識
-    */
-
     let identity=await readIdentity(w,y);
 
     let score={
       points:null,
       confidence:0,
       candidates:[],
-      confirmedDash:false
+      confirmedDash:false,
+      visual:false
     };
 
     let auto=false;
 
     /*
-    V2.2の主要修正
-    不参加モード中は得点OCRを
-    一切実行しない
+    一度不参加モードが開始したら
+    最後の画像まで解除しない。
     */
 
     if(absentMode&&autoEnabled){
@@ -1519,7 +1971,6 @@ async function parse(w,page){
       score.points='--';
       score.confidence=100;
       score.candidates=[];
-      score.confirmedDash=false;
 
       auto=true;
       skippedOCR++;
@@ -1537,6 +1988,7 @@ async function parse(w,page){
       points:score.points,
       scoreConfidence:score.confidence,
       scoreCandidates:score.candidates,
+      visualDash:score.visual,
       auto
     };
 
@@ -1546,9 +1998,12 @@ async function parse(w,page){
 
     if(existing){
 
+      matchedOnPage++;
+
       /*
-      自動入力の--で
-      既存の数値得点を上書きしない
+      不参加自動入力で
+      既存の参加者得点を
+      上書きしない。
       */
 
       if(
@@ -1566,13 +2021,13 @@ async function parse(w,page){
 
     }else{
 
+      /*
+      新規プレイヤーは追加する。
+      人数上限は設定しない。
+      */
+
       data.push(r);
     }
-
-    /*
-    最初の--を検出した時点で
-    不参加モードを固定する
-    */
 
     if(
       autoEnabled&&
@@ -1593,7 +2048,27 @@ async function parse(w,page){
     log(
       `画像${page+1} y=${y}: `+
       `${r.name} | ${r.power} | ${r.points}`+
-      (auto?' AUTO':'')
+      (auto?' AUTO':'')+
+      (score.visual?' VISUAL DASH':'')
+    );
+  }
+
+  /*
+  画像間の重複確認。
+  重複がない場合は撮影漏れの
+  可能性を警告する。
+  */
+
+  if(
+    hadPrevious&&
+    matchedOnPage===0
+  ){
+
+    pageGaps++;
+
+    issues.push(
+      '画像'+page+'→'+(page+1)+
+      '：重複未確認・撮影漏れの可能性'
     );
   }
 
@@ -1601,7 +2076,7 @@ async function parse(w,page){
 }
 
 /*
-重複候補・要確認項目
+重複候補・要確認
 */
 
 function review(){
@@ -1663,6 +2138,8 @@ function review(){
 
   let seenAbsent=false;
 
+  let previousScore=null;
+
   for(let r of data){
 
     if(r.points==='--'){
@@ -1670,11 +2147,23 @@ function review(){
       seenAbsent=true;
 
     }else if(
-      seenAbsent&&
       typeof r.points==='number'
     ){
 
-      r.orderConflict=true;
+      if(seenAbsent){
+
+        r.orderConflict=true;
+      }
+
+      if(
+        previousScore!==null&&
+        r.points>previousScore
+      ){
+
+        r.orderConflict=true;
+      }
+
+      previousScore=r.points;
     }
   }
 }
@@ -1717,20 +2206,43 @@ function summary(){
 
   let auto=data.filter(r=>r.auto);
 
+  let participants=
+    positive.length+zero.length;
+
   let total=positive.reduce(
     (s,r)=>s+r.points,0
   );
 
+  let rate=data.length
+    ?(participants/data.length*100)
+      .toFixed(1)+'%'
+    :'--';
+
+  let official=officialParticipants();
+
+  let members=officialMembers();
+
   let stats=[
     ['検出人数',data.length+'人'],
+    [
+      '公式メンバー数',
+      members===null
+        ?'不明'
+        :members+'人'
+    ],
+    ['参加者',participants+'人'],
     ['得点獲得者',positive.length+'人'],
-    ['0ポイント',zero.length+'人'],
+    ['0ポイント参加',zero.length+'人'],
     ['不参加者',absent.length+'人'],
+    ['検出人数ベース参加率',rate],
     ['不参加自動入力',auto.length+'人'],
-    ['未認識',unknown.length+'人'],
+    ['未認識得点',unknown.length+'人'],
     ['要確認',data.filter(needs).length+'人'],
     ['重複統合',merged+'回'],
+    ['枠線補完',recoveredRows+'行'],
+    ['横線画像認識',visualDashCount+'回'],
     ['OCR省略',skippedOCR+'回'],
+    ['画像間重複未確認',pageGaps+'箇所'],
     ['個人得点合計',total.toLocaleString()]
   ];
 
@@ -1739,12 +2251,15 @@ function summary(){
   for(let [label,value] of stats){
 
     let box=document.createElement('div');
+
     box.className='stat';
 
     let small=document.createElement('small');
+
     small.textContent=label;
 
     let strong=document.createElement('strong');
+
     strong.textContent=value;
 
     box.append(small,strong);
@@ -1761,22 +2276,13 @@ function summary(){
     m.push('イベント情報未認識');
   }
 
-  let official=num(
-    $('participants').value
-  );
-
-  let members=num(
-    $('members').value
-  );
-
   let ap=num(
     $('alliancePoints').value
   );
 
   if(official!==null){
 
-    let diff=
-      official-positive.length-zero.length;
+    let diff=official-participants;
 
     m.push(
       diff===0
@@ -1794,7 +2300,19 @@ function summary(){
       ?'公式メンバー数一致'
       :'公式メンバーとの差：'+diff+'人'
     );
+
+  }else if(complete){
+
+    m.push(
+      '公式総人数の表示なし・画像から集計'
+    );
   }
+
+  /*
+  B形式は個人得点合計と
+  同盟ポイントを比較する。
+  その他の形式では別指標。
+  */
 
   if(layout==='B'&&ap!==null){
 
@@ -1828,7 +2346,14 @@ function summary(){
   if(data.some(r=>r.orderConflict)){
 
     m.push(
-      '不参加以降に数値得点があります'
+      '得点順に矛盾があります'
+    );
+  }
+
+  if(unknown.length){
+
+    m.push(
+      '未認識得点：'+unknown.length+'人'
     );
   }
 
@@ -1889,7 +2414,7 @@ $('closePreview').onclick=()=>{
 };
 
 /*
-結果表示・手動編集
+結果表示・手動修正
 */
 
 function render(){
@@ -1978,6 +2503,7 @@ function render(){
           r.scoreConfidence=100;
           r.conflict=false;
           r.auto=false;
+          r.visualDash=false;
         }
 
         r.confirmed=false;
@@ -2005,6 +2531,7 @@ function render(){
 
     cell([
       r.auto?'AUTO':'',
+      r.visualDash?'画像判定--':'',
       r.confirmed?'確認済み':'',
       r.conflict
         ?'得点候補：'+
@@ -2121,6 +2648,14 @@ $('merge').onclick=()=>{
 
   for(let r of rows.slice(1)){
 
+    if(
+      absentBoundary&&
+      absentBoundary.rowId===r.id
+    ){
+
+      absentBoundary.rowId=first.id;
+    }
+
     combine(first,r);
 
     data=data.filter(
@@ -2152,6 +2687,7 @@ $('add').onclick=()=>{
     powerConfidence:0,
     scoreConfidence:0,
     auto:false,
+    visualDash:false,
     conflict:false,
     possible:false,
     low:true,
@@ -2195,6 +2731,11 @@ $('start').onclick=async()=>{
     w=await Tesseract.createWorker(
       'jpn+eng'
     );
+
+    /*
+    選択された全画像を処理。
+    人数や画像枚数で停止しない。
+    */
 
     for(
       let i=0;
@@ -2242,11 +2783,6 @@ $('start').onclick=async()=>{
     }
 
     if(!cancel){
-
-      /*
-      最終的に最初の--以降を
-      全員--に統一する
-      */
 
       finalizeAbsent();
 
@@ -2302,6 +2838,7 @@ $('stop').onclick=()=>cancel=true;
 
 /*
 CSV・表出力
+既存の出力列を維持
 */
 
 function matrix(){
@@ -2325,9 +2862,19 @@ function matrix(){
 
     ...data.map(r=>[
 
-      ...Object.keys(fields).map(
-        k=>$(k).value
-      ),
+      ...Object.keys(fields).map(k=>{
+
+        if(
+          layout&&
+          k!=='event'&&
+          k!=='date'&&
+          !layouts[layout].some(
+            x=>x[0]===k
+          )
+        )return '';
+
+        return $(k).value;
+      }),
 
       r.name,
 
@@ -2362,13 +2909,9 @@ function exportOK(){
     return false;
   }
 
-  let members=num(
-    $('members').value
-  );
+  let members=officialMembers();
 
-  let participants=num(
-    $('participants').value
-  );
+  let participants=officialParticipants();
 
   let count=data.filter(
     r=>typeof r.points==='number'
@@ -2386,14 +2929,26 @@ function exportOK(){
   );
 
   let mismatch=
-    (members!==null&&members!==data.length)||
-    (participants!==null&&participants!==count)||
-    (layout==='B'&&ap!==null&&ap!==total);
+    (
+      members!==null&&
+      members!==data.length
+    )||
+    (
+      participants!==null&&
+      participants!==count
+    )||
+    (
+      layout==='B'&&
+      ap!==null&&
+      ap!==total
+    );
 
   if(
     mismatch||
     issues.length||
-    data.some(needs)
+    data.some(needs)||
+    !$('event').value||
+    !$('date').value
   ){
 
     return confirm(
@@ -2448,7 +3003,7 @@ $('csv').onclick=()=>{
     )
   );
 
-  a.download='aoz-event-v22.csv';
+  a.download='aoz-event-v23.csv';
 
   a.click();
 
