@@ -35,7 +35,7 @@
   root.append(text('h3','プレイヤー別参加率'));
   const sort=$('dashSort').value;
   const rows=a.players.sort((x,y)=>sort==='power'?(y.power??-1)-(x.power??-1):sort==='count'?y.participated-x.participated:(y.rate??-1)-(x.rate??-1));
-  for(const p of rows){const d=document.createElement('details');d.append(text('summary',p.name+' / '+rate(p.rate)+' / 参加 '+p.participated+' / 不参加 '+p.absent+' / 不明 '+p.unknown+' / 戦力 '+(p.power??'—')));d.append(text('p','ID: '+p.id));d.append(text('pre',p.history.sort((a,b)=>a.date.localeCompare(b.date)).map(h=>h.date+' | '+h.event+' | '+(h.power??'—')+' | '+h.participation).join('\n')));root.append(d)}
+  for(const p of rows){const d=document.createElement('details');const summary=text('summary','');const name=text('span',p.name);name.setAttribute('data-no-translate','');summary.append(name,' / '+rate(p.rate));for(const [label,value] of [['参加',p.participated],['不参加',p.absent],['不明',p.unknown],['戦力',p.power??'—']])summary.append(' / ',text('span',label),' '+value);d.append(summary);d.append(text('p','ID: '+p.id));d.append(text('pre',p.history.sort((a,b)=>a.date.localeCompare(b.date)).map(h=>h.date+' | '+h.event+' | '+(h.power??'—')+' | '+h.participation).join('\n')));root.append(d)}
   if(!events.length)root.append(text('p','対象の保存イベントがありません'));
  }
  const run=()=>refresh().catch(e=>{$('dashResults').textContent='集計失敗：'+e.message});
