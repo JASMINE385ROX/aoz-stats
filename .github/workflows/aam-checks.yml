@@ -12,5 +12,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check aam/js/analyzer.js
+      - run: for file in aam/js/*.js; do node --check "$file" || exit 1; done
       - run: node --test aam/tests/analyzer.test.cjs
