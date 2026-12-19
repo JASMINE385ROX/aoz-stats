@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AOZ Image Analyzer V2.1</title>
+<title>AOZ Image Analyzer V2.2</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <style>
 body{background:#101827;color:#eef4ff;font:16px system-ui;margin:16px}
@@ -33,7 +33,7 @@ pre{white-space:pre-wrap;max-height:300px;overflow:auto}
 </head>
 <body>
 
-<h1>AOZ Image Analyzer V2.1</h1>
+<h1>AOZ Image Analyzer V2.2</h1>
 
 <section>
 <h2>1. スクリーンショット</h2>
@@ -42,12 +42,13 @@ pre{white-space:pre-wrap;max-height:300px;overflow:auto}
 同じイベントの画像を得点順に並べてください。
 隣の画像と1〜3人重複させてください。
 </small></p>
+
 <div id="thumbs"></div>
 
 <p>
 <label>
 <input id="autoAbsent" type="checkbox" checked>
-最初の「--」以降を自動的に不参加とする
+最初の「--」以降をすべて不参加とする
 </label>
 </p>
 
@@ -190,7 +191,6 @@ function log(s){
 for(const [k,l] of Object.entries(fields)){
 
   let p=document.createElement('p');
-
   let i;
 
   if(k==='event'){
@@ -200,16 +200,13 @@ for(const [k,l] of Object.entries(fields)){
     let empty=document.createElement('option');
     empty.value='';
     empty.textContent='未認識';
-
     i.append(empty);
 
     for(let e of events){
 
       let o=document.createElement('option');
-
       o.value=e[0];
       o.textContent=e[0];
-
       i.append(o);
     }
 
@@ -221,7 +218,6 @@ for(const [k,l] of Object.entries(fields)){
 
   p.id='field_'+k;
   p.textContent=l+'：';
-
   i.id=k;
 
   i.onchange=()=>{
@@ -303,7 +299,6 @@ function thumbnails(){
     for(let delta of [-1,1]){
 
       let b=document.createElement('button');
-
       b.textContent=delta<0?'←':'→';
 
       b.disabled=
@@ -353,7 +348,6 @@ $('files').onchange=()=>{
 async function load(f){
 
   let im=new Image();
-
   im.src=f.url;
 
   await im.decode();
@@ -679,7 +673,7 @@ async function header(w,page){
 }
 
 /*
-V2.0の枠線検出方式を維持
+V2.1の枠線検出を維持
 */
 
 function detect(){
@@ -760,7 +754,7 @@ function detect(){
 }
 
 /*
-名前・戦力の画像特徴
+画像特徴による重複判定
 */
 
 function fingerprint(y){
@@ -808,10 +802,6 @@ function distance(a,b){
 
   return ink?diff/ink:1;
 }
-
-/*
-上下1〜2ピクセルのずれを許容
-*/
 
 function shiftedDistance(a,b){
 
@@ -967,10 +957,6 @@ function bestMatch(r){
   return candidates[0].row;
 }
 
-/*
-画像の重複位置を先に調べる
-*/
-
 function overlapMap(current){
 
   let result=new Map();
@@ -1038,7 +1024,7 @@ function overlapMap(current){
 }
 
 /*
-OCR結果の選択
+OCR候補の選択
 */
 
 function chooseNumeric(results,parser){
@@ -1171,6 +1157,10 @@ async function readIdentity(w,y){
   };
 }
 
+/*
+得点認識
+*/
+
 async function readScore(w,y){
 
   let q=await read(
@@ -1218,23 +1208,11 @@ async function readScore(w,y){
     );
   }
 
-  let confirmedDash=
-    result.value==='--'&&
-    (
-      scores.filter(
-        r=>point(r.text)==='--'
-      ).length>=2||
-      (
-        result.confidence>=90&&
-        result.candidates.length===1
-      )
-    );
-
   return {
     points:result.value,
     confidence:result.confidence,
     candidates:result.candidates,
-    confirmedDash
+    confirmedDash:result.value==='--'
   };
 }
 
@@ -1316,15 +1294,9 @@ function combine(a,b){
     a.powerConfidence=b.powerConfidence;
   }
 
-  /*
-  実際に読み取った得点を
-  自動入力より優先する
-  */
-
   if(a.scores.length){
 
     a.points=vote(a.scores);
-
     a.auto=false;
 
   }else if(a.auto||b.auto){
@@ -1354,10 +1326,12 @@ function combine(a,b){
 }
 
 /*
-不参加領域の開始
+V2.2
+不参加モードは一度開始したら
+解析終了まで解除しない
 */
 
-function beginAbsent(page,y){
+function beginAbsent(page,y,row){
 
   if(absentMode)return;
 
@@ -1365,13 +1339,80 @@ function beginAbsent(page,y){
 
   absentBoundary={
     page,
-    y
+    y,
+    rowId:row.id
   };
 
   log(
     '不参加領域開始：画像'+
-    (page+1)+' y='+y
+    (page+1)+' / '+row.name
   );
+}
+
+/*
+不参加自動入力
+*/
+
+function setAbsent(r){
+
+  r.points='--';
+  r.auto=true;
+  r.scores=[];
+  r.scoreCandidates=[];
+  r.scoreConfidence=100;
+  r.conflict=false;
+  r.orderConflict=false;
+
+  r.low=
+    r.nameConfidence<75||
+    r.powerConfidence<75;
+}
+
+/*
+解析終了時の最終確認
+最初の--以降をすべて--にする
+*/
+
+function finalizeAbsent(){
+
+  if(!autoEnabled)return;
+
+  let index=-1;
+
+  if(absentBoundary){
+
+    index=data.findIndex(
+      r=>r.id===absentBoundary.rowId
+    );
+  }
+
+  let firstDash=data.findIndex(
+    r=>r.points==='--'
+  );
+
+  if(firstDash>=0){
+
+    index=index<0
+      ?firstDash
+      :Math.min(index,firstDash);
+  }
+
+  if(index<0)return;
+
+  for(let i=index;i<data.length;i++){
+
+    let r=data[i];
+
+    if(r.points!=='--'){
+
+      log(
+        '不参加最終補完：'+
+        r.name+' / '+r.points+' → --'
+      );
+
+      setAbsent(r);
+    }
+  }
 }
 
 /*
@@ -1418,9 +1459,8 @@ async function parse(w,page){
       )+'秒';
 
     /*
-    前ページとの重複を先に処理。
-    不参加モード中でも既存の
-    得点獲得者を上書きしない。
+    画像の重複行を再利用
+    得点獲得者を上書きしない
     */
 
     let known=overlap.get(j);
@@ -1439,7 +1479,6 @@ async function parse(w,page){
       });
 
       merged++;
-
       skippedOCR+=3;
 
       pageRows.push({
@@ -1454,6 +1493,10 @@ async function parse(w,page){
       continue;
     }
 
+    /*
+    名前と戦力は常に認識
+    */
+
     let identity=await readIdentity(w,y);
 
     let score={
@@ -1466,64 +1509,24 @@ async function parse(w,page){
     let auto=false;
 
     /*
-    不参加領域の新規行は
-    得点OCRを省略する。
-    各ページの先頭新規行のみ
-    数値得点がないか監査する。
+    V2.2の主要修正
+    不参加モード中は得点OCRを
+    一切実行しない
     */
 
-    let firstNew=
-      !pageRows.some(r=>
-        !r.overlap
-      );
-
-    let audit=
-      absentMode&&
-      autoEnabled&&
-      firstNew;
-
-    if(
-      absentMode&&
-      autoEnabled&&
-      !audit
-    ){
+    if(absentMode&&autoEnabled){
 
       score.points='--';
       score.confidence=100;
+      score.candidates=[];
+      score.confirmedDash=false;
 
       auto=true;
-
       skippedOCR++;
 
     }else{
 
       score=await readScore(w,y);
-
-      if(
-        absentMode&&
-        autoEnabled
-      ){
-
-        if(
-          typeof score.points==='number'
-        ){
-
-          issues.push(
-            '画像'+(page+1)+
-            '：不参加領域で数値得点を検出。'+
-            '画像順または境界を確認してください'
-          );
-
-          absentMode=false;
-
-        }else if(score.points===null){
-
-          score.points='--';
-          score.confidence=100;
-
-          auto=true;
-        }
-      }
     }
 
     let observation={
@@ -1544,9 +1547,8 @@ async function parse(w,page){
     if(existing){
 
       /*
-      自動入力された--で、
-      重複した得点獲得者を
-      不参加に変更しない。
+      自動入力の--で
+      既存の数値得点を上書きしない
       */
 
       if(
@@ -1568,18 +1570,18 @@ async function parse(w,page){
     }
 
     /*
-    新規の行で--を確認した時点から
-    不参加領域に切り替える。
+    最初の--を検出した時点で
+    不参加モードを固定する
     */
 
     if(
       autoEnabled&&
+      !absentMode&&
       score.confirmedDash&&
-      r.points==='--'&&
-      !existing
+      r.points==='--'
     ){
 
-      beginAbsent(page,y);
+      beginAbsent(page,y,r);
     }
 
     pageRows.push({
@@ -1599,7 +1601,7 @@ async function parse(w,page){
 }
 
 /*
-解析終了後の確認
+重複候補・要確認項目
 */
 
 function review(){
@@ -1690,6 +1692,10 @@ function needs(r){
     r.orderConflict;
 }
 
+/*
+集計
+*/
+
 function summary(){
 
   let positive=data.filter(r=>
@@ -1733,15 +1739,12 @@ function summary(){
   for(let [label,value] of stats){
 
     let box=document.createElement('div');
-
     box.className='stat';
 
     let small=document.createElement('small');
-
     small.textContent=label;
 
     let strong=document.createElement('strong');
-
     strong.textContent=value;
 
     box.append(small,strong);
@@ -1807,9 +1810,18 @@ function summary(){
 
   if(absentBoundary){
 
+    let index=data.findIndex(
+      r=>r.id===absentBoundary.rowId
+    );
+
     m.push(
       '不参加開始：画像'+
-      (absentBoundary.page+1)
+      (absentBoundary.page+1)+
+      (
+        index>=0
+        ?' / No.'+(index+1)
+        :''
+      )
     );
   }
 
@@ -1876,6 +1888,10 @@ $('closePreview').onclick=()=>{
   $('preview').hidden=true;
 };
 
+/*
+結果表示・手動編集
+*/
+
 function render(){
 
   let body=$('rows');
@@ -1933,7 +1949,6 @@ function render(){
       let inp=document.createElement('input');
 
       inp.value=r[k]??'';
-
       inp.disabled=busy;
 
       inp.onchange=()=>{
@@ -2024,7 +2039,6 @@ function render(){
     let ok=document.createElement('button');
 
     ok.textContent='確認済';
-
     ok.disabled=busy;
 
     ok.onclick=()=>{
@@ -2229,6 +2243,13 @@ $('start').onclick=async()=>{
 
     if(!cancel){
 
+      /*
+      最終的に最初の--以降を
+      全員--に統一する
+      */
+
+      finalizeAbsent();
+
       complete=true;
 
       review();
@@ -2427,7 +2448,7 @@ $('csv').onclick=()=>{
     )
   );
 
-  a.download='aoz-event-v21.csv';
+  a.download='aoz-event-v22.csv';
 
   a.click();
 
