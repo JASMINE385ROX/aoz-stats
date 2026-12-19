@@ -383,4 +383,97 @@ $('copy').onclick=async()=>{
 
 render();
 </script>
+ 
+<script>
+// AOZ Analyzer V4.2
+document.title='AOZ Analyzer V4.2';
+document.querySelector('h1').textContent='AOZ Analyzer V4.2';
+
+const originalRender=render;
+const originalStart=$('start').onclick;
+
+// 動画内の検出順を維持
+render=function(){
+ const order=data.slice();
+ originalRender();
+ data=order;
+};
+
+// 解析完了後に不参加を自動判定
+$('start').onclick=async function(){
+ if(busy||!v.src)return;
+
+ await originalStart();
+
+ if(cancel||!$('status').textContent.startsWith('解析完了'))return;
+
+ const official=Number($('participants').value);
+ const firstAbsent=data.findIndex(r=>
+ r.points==='--'&&!r.conflict
+ );
+
+ const validCount=Number.isInteger(official)
+ &&official>0&&official<=data.length;
+
+ let boundary=firstAbsent;
+
+ if(validCount){
+ const contradiction=data.some((r,i)=>
+ (i<official&&r.points==='--')||
+ (i>=official&&typeof r.points==='number')
+ );
+
+ if(contradiction){
+ $('status').textContent=
+ '要確認：参加者数とランキング順が一致しません';
+ return;
+ }
+
+ if(firstAbsent>=official){
+ boundary=official;
+ }
+ }
+
+ if(boundary>=0){
+ const contradiction=data.slice(boundary).some(r=>
+ typeof r.points==='number'
+ );
+
+ if(contradiction){
+ $('status').textContent=
+ '要確認：不参加者より下に得点者がいます';
+ return;
+ }
+
+ for(let i=boundary;i<data.length;i++){
+ if(data[i].points===null){
+ data[i].points='--';
+ }
+ }
+ }
+
+ render();
+
+ const participated=data.filter(r=>
+ typeof r.points==='number'&&!r.conflict
+ ).length;
+
+ const absent=data.filter(r=>
+ r.points==='--'&&!r.conflict
+ ).length;
+
+ const unknown=data.filter(r=>
+ r.points===null||r.conflict
+ ).length;
+
+ $('status').textContent=
+ `解析完了：参加 ${participated}人 / 不参加 ${absent}人 / 要確認 ${unknown}人`;
+
+ if(validCount&&participated!==official){
+ $('status').textContent+=
+ ` / 公式参加者との差 ${official-participated}人`;
+ }
+};
+</script>
+
 </html>
