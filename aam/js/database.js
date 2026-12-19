@@ -27,5 +27,6 @@ const AAMDB=(()=>{
    const q=ps.get(p.playerId);q.onsuccess=()=>{const old=q.result||{id:p.playerId,names:[],firstSeen:event.date};const names=[...new Set([...old.names,p.name])];ps.put({...old,names,lastSeen:old.lastSeen&&old.lastSeen>event.date?old.lastSeen:event.date,firstSeen:old.firstSeen<event.date?old.firstSeen:event.date})};
   }
  });
- return {all,get,remove,saveEvent};
+ const setDisplayName=(id,displayName)=>transaction(['players'],'readwrite',tx=>{const store=tx.objectStore('players'),q=store.get(id);q.onsuccess=()=>{const old=q.result||{id,names:[],firstSeen:'',lastSeen:''};store.put({...old,displayName})}});
+ return {all,get,remove,saveEvent,setDisplayName};
 })();
