@@ -1,8 +1,14 @@
 'use strict';
-document.getElementById('publishReport').onclick=async()=>{
- try{
- const scope=document.getElementById('historyNation').value.trim()+' '+document.getElementById('historyAlliance').value.trim().toUpperCase();
- const events=(await AAMDB.all('events')).filter(e=>!e.draft&&(e.nation+' '+e.alliance).toUpperCase()===scope.toUpperCase()).map(e=>({event:e.event,date:e.date,participated:e.players.filter(p=>p.participation==='Participated').length,absent:e.players.filter(p=>p.participation==='Absent').length,unknown:e.players.filter(p=>p.participation==='Unknown').length}));
- downloadFile(JSON.stringify({schema:1,scope,generatedAt:new Date().toISOString(),events},null,2),'application/json','public-report.json');
- }catch(e){alert(e.message)}
-};
+(()=>{
+const $=id=>document.getElementById(id);
+async function source(){const scope=$('historyNation').value.trim()+' '+$('historyAlliance').value.trim().toUpperCase();const events=(await AAMDB.all('events')).filter(e=>!e.draft&&(e.nation+' '+e.alliance).toUpperCase()===scope.toUpperCase());const month=$('motMonth').value,target=Number($('motTarget').value);if(!month||!(target>0&&target<=100))throw Error('Invalid month or target');return {scope,events,month,target,rewards:AAMRewards.calculate(events,month)}}
+let selection=null;
+$('selectPublicProfiles').onclick=async()=>{try{const s=await source(),root=$('publicProfiles');root.replaceChildren();selection={scope:s.scope,month:s.month};for(const p of s.rewards.people){const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.value=p.id;l.append(c,document.createTextNode(p.name));root.append(l,document.createElement('br'))}}catch(e){alert(e.message)}};
+$('publishReport').onclick=async()=>{try{
+ const s=await source();const chosen=new Set(selection&&selection.scope===s.scope&&selection.month===s.month?[...$('publicProfiles').querySelectorAll('input:checked')].map(c=>c.value):[]);
+ const profiles=s.rewards.people.filter(p=>chosen.has(p.id)).map(p=>({name:p.name,xp:p.xp,level:p.level,awards:p.awards,participations:p.p,best:p.best}));
+ if(profiles.length&&!confirm('Selected names and achievements will be visible to anyone receiving this report. Continue?'))return;
+ const events=s.events.map(e=>({event:e.event,date:e.date,participated:e.players.filter(p=>p.participation==='Participated').length,absent:e.players.filter(p=>p.participation==='Absent').length,unknown:e.players.filter(p=>p.participation==='Unknown').length}));
+ downloadFile(JSON.stringify({schema:1,scope:s.scope,generatedAt:new Date().toISOString(),events,challenge:{month:s.month,target:s.target,rate:s.rewards.rate},profiles},null,2),'application/json','public-report.json');
+}catch(e){alert(e.message)}};
+})();
