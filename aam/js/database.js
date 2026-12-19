@@ -1,0 +1,31 @@
+'use strict';
+const AAMDB=(()=>{
+ let connection;
+ function open(){
+  if(!connection)connection=new Promise((resolve,reject)=>{
+   const q=indexedDB.open('aoz-alliance-manager',1);
+   q.onupgradeneeded=()=>{const db=q.result;db.createObjectStore('events',{keyPath:'id'});db.createObjectStore('players',{keyPath:'id'});db.createObjectStore('cities',{keyPath:'id'});};
+   q.onsuccess=()=>{q.result.onversionchange=()=>{q.result.close();connection=null};resolve(q.result)};
+   q.onerror=()=>{connection=null;reject(q.error)};
+   q.onblocked=()=>{connection=null;reject(new Error('別のタブを閉じてください'))};
+  });return connection;
+ }
+ async function transaction(stores,mode,work){
+  const db=await open();return new Promise((resolve,reject)=>{
+   const tx=db.transaction(stores,mode);let result;
+   tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(tx.error||new Error('保存中断'));tx.onerror=()=>reject(tx.error);
+   try{work(tx,v=>{result=v})}catch(e){tx.abort();reject(e)}
+  });
+ }
+ const all=store=>transaction([store],'readonly',(tx,done)=>{const q=tx.objectStore(store).getAll();q.onsuccess=()=>done(q.result)});
+ const get=(store,id)=>transaction([store],'readonly',(tx,done)=>{const q=tx.objectStore(store).get(id);q.onsuccess=()=>done(q.result)});
+ const remove=(store,id)=>transaction([store],'readwrite',tx=>tx.objectStore(store).delete(id));
+ const saveEvent=(event,replace=false)=>transaction(['events','players'],'readwrite',tx=>{
+  const es=tx.objectStore('events');if(replace)es.put(event);else es.add(event);
+  const ps=tx.objectStore('players');
+  for(const p of event.players.filter(p=>p.playerId)){
+   const q=ps.get(p.playerId);q.onsuccess=()=>{const old=q.result||{id:p.playerId,names:[],firstSeen:event.date};const names=[...new Set([...old.names,p.name])];ps.put({...old,names,lastSeen:old.lastSeen&&old.lastSeen>event.date?old.lastSeen:event.date,firstSeen:old.firstSeen<event.date?old.firstSeen:event.date})};
+  }
+ });
+ return {all,get,remove,saveEvent};
+})();
