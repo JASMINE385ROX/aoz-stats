@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
 const $=id=>document.getElementById(id);
-let current=null;function tick(){AAMWorldClock.render($('portalWorldClock'),current?.profiles||[])}setInterval(tick,15000);
+let current=null;function tick(){AAMSchedule.render($('portalSchedule'),Array.isArray(current?.schedules)?current.schedules:[]);AAMWorldClock.render($('portalWorldClock'),current?.profiles||[])}setInterval(tick,15000);
 function show(report){
  if(report.schema!==1||!Array.isArray(report.events)||typeof report.scope!=='string')throw Error('Invalid report');
  current=report;tick();const selected=$('portalMonth').value,query=$('portalSearch').value.trim().toLowerCase();const root=$('portalStats'),list=$('portalEvents');root.replaceChildren();list.replaceChildren();
