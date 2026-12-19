@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AOZ Analyzer V4.6</title>
+<title>AOZ Analyzer V4.7</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <style>
 body{background:#101827;color:#eef4ff;font:16px system-ui;margin:16px}
@@ -25,7 +25,7 @@ pre{white-space:pre-wrap;max-height:240px;overflow:auto}
 </head>
 <body>
 
-<h1>AOZ Analyzer V4.6</h1>
+<h1>AOZ Analyzer V4.7</h1>
 
 <section>
 <h2>1. 動画を選択</h2>
@@ -40,7 +40,7 @@ pre{white-space:pre-wrap;max-height:240px;overflow:auto}
 <section>
 <h2>2. イベント情報</h2>
 <div id="meta"></div>
-<small>動画から自動認識します。</small>
+<small>イベントに応じて自動認識します。</small>
 </section>
 
 <section>
@@ -91,17 +91,50 @@ let merged=0;
 let recovered=0;
 let autoAbsent=0;
 let boundary=null;
+let layout=null;
+
+const events=[
+ {name:'Polar',jp:'極地遠征',type:'A',pattern:/極地|遠征|Polar/i},
+ {name:'Frenzy',jp:'激戦カーニバル',type:'B',pattern:/激戦|カーニバル|Frenzy/i},
+ {name:'頂上戦争',jp:'頂上戦争',type:'A',pattern:/頂上|頂戦/},
+ {name:'鉄血のバトルフィールド',jp:'鉄血のバトルフィールド',type:'C',pattern:/鉄血|バトルフィールド/},
+ {name:'Wasteland',jp:'荒廃世界の対決',type:'D',pattern:/荒廃|世界の対決|Wasteland/i},
+ {name:'DOD',jp:'決戦のデルタ',type:'A',pattern:/決戦|デルタ|DOD/i},
+ {name:'Void',jp:'時空戦争',type:'B',pattern:/時空|Void/i},
+ {name:'グローバル覇権の争い',jp:'グローバル覇権の争い',type:'A',pattern:/グローバル|覇権/}
+];
 
 const fields={
  event:'イベント',
  date:'開催日時',
  participants:'参加者数',
+ members:'同盟メンバー数',
  rank:'同盟順位',
  alliancePoints:'同盟ポイント'
 };
 
+const layouts={
+ A:[
+ ['participants',.18,.20],
+ ['rank',.40,.20],
+ ['alliancePoints',.61,.22]
+ ],
+ B:[
+ ['members',.28,.22],
+ ['alliancePoints',.49,.40]
+ ],
+ C:[
+ ['participants',.39,.22]
+ ],
+ D:[
+ ['participants',.28,.22],
+ ['alliancePoints',.49,.27]
+ ]
+};
+
 for(const [k,l] of Object.entries(fields)){
  let p=document.createElement('p');
+ p.id='field_'+k;
  p.textContent=l+'：';
  let i=document.createElement('input');
  i.id=k;
@@ -109,6 +142,17 @@ for(const [k,l] of Object.entries(fields)){
  p.append(i);
  $('meta').append(p);
  i.oninput=summary;
+}
+
+function showFields(){
+ let active=layout?
+ layouts[layout].map(x=>x[0]):[];
+ for(let k of Object.keys(fields)){
+ $('field_'+k).hidden=
+ layout!==null&&
+ k!=='event'&&k!=='date'&&
+ !active.includes(k);
+ }
 }
 
 $('file').onchange=()=>{
@@ -161,7 +205,6 @@ async function seek(t){
 
 function crop(x,y,w,h,scale=2,mode=0){
  let c=document.createElement('canvas');
-
  c.width=Math.max(1,Math.round(canvas.width*w*scale));
  c.height=Math.max(1,Math.round(canvas.height*h*scale));
 
@@ -180,12 +223,8 @@ function crop(x,y,w,h,scale=2,mode=0){
  let b=im.data[i+2];
 
  let light=r*.299+green*.587+b*.114;
-
- let isGreen=
- green>85&&green>r*1.2&&green>b*1.15;
-
+ let isGreen=green>85&&green>r*1.2&&green>b*1.15;
  let threshold=mode===1?110:145;
-
  let ink=light>threshold||isGreen;
 
  im.data[i]=im.data[i+1]=im.data[i+2]=ink?0:255;
@@ -207,11 +246,7 @@ function number(s){
 
 function point(s){
  s=String(s).trim();
-
- if(s&&/^[-—–−ー_\s]+$/.test(s)){
- return '--';
- }
-
+ if(s&&/^[-—–−ー_\s]+$/.test(s))return '--';
  return number(s);
 }
 
@@ -228,14 +263,9 @@ function similarity(a,b){
  if(!a||!b)return 0;
  if(a===b)return 1;
 
- let d=Array.from(
- {length:a.length+1},
- (_,i)=>[i]
- );
+ let d=Array.from({length:a.length+1},(_,i)=>[i]);
 
- for(let j=1;j<=b.length;j++){
- d[0][j]=j;
- }
+ for(let j=1;j<=b.length;j++)d[0][j]=j;
 
  for(let i=1;i<=a.length;i++){
  for(let j=1;j<=b.length;j++){
@@ -255,13 +285,10 @@ function compatibleScore(a,b){
  return a===null||b===null||a===b;
 }
 
-// 戦力の先頭1桁が欠落している可能性
 function missingPowerDigit(a,b){
  if(a===null||b===null||a===b)return false;
 
- let x=String(a);
- let y=String(b);
-
+ let x=String(a),y=String(b);
  let long=x.length>y.length?x:y;
  let short=x.length>y.length?y:x;
 
@@ -270,11 +297,8 @@ function missingPowerDigit(a,b){
  long.endsWith(short);
 }
 
-// 名前の先頭1文字が欠落している可能性
 function missingNameLetter(a,b){
- let x=norm(a);
- let y=norm(b);
-
+ let x=norm(a),y=norm(b);
  let long=x.length>y.length?x:y;
  let short=x.length>y.length?y:x;
 
@@ -283,41 +307,30 @@ function missingNameLetter(a,b){
  long.endsWith(short);
 }
 
-// 動画内での出現位置と時間を照合
+function observations(r){
+ return r.observations||[{time:r.time,y:r.y}];
+}
+
 function nearbyObservation(a,b){
-
- let A=a.observations||[{time:a.time,y:a.y}];
- let B=b.observations||[{time:b.time,y:b.y}];
-
- return A.some(x=>B.some(y=>
- Math.abs(x.time-y.time)<=3
- ));
+ return observations(a).some(x=>
+ observations(b).some(y=>
+ Math.abs(x.time-y.time)<=3));
 }
 
 function samePosition(a,b){
-
- let A=a.observations||[{time:a.time,y:a.y}];
- let B=b.observations||[{time:b.time,y:b.y}];
-
- return A.some(x=>B.some(y=>
+ return observations(a).some(x=>
+ observations(b).some(y=>
  Math.abs(x.time-y.time)<.15&&
- Math.abs(x.y-y.y)<.025
- ));
+ Math.abs(x.y-y.y)<.025));
 }
 
-// 同じフレームに別々の行として存在する場合
 function separatePositions(a,b){
-
- let A=a.observations||[{time:a.time,y:a.y}];
- let B=b.observations||[{time:b.time,y:b.y}];
-
- return A.some(x=>B.some(y=>
+ return observations(a).some(x=>
+ observations(b).some(y=>
  Math.abs(x.time-y.time)<.15&&
- Math.abs(x.y-y.y)>.055
- ));
+ Math.abs(x.y-y.y)>.055));
 }
 
-// 同じ動画内でのみ重複判定
 function isDuplicate(a,b){
 
  if(separatePositions(a,b))return false;
@@ -325,9 +338,7 @@ function isDuplicate(a,b){
  let sim=similarity(a.name,b.name);
 
  let powerMatch=
- a.power!==null&&
- b.power!==null&&
- a.power===b.power;
+ a.power!==null&&b.power!==null&&a.power===b.power;
 
  let nearby=nearbyObservation(a,b);
  let samePlace=samePosition(a,b);
@@ -336,47 +347,30 @@ function isDuplicate(a,b){
  let unknownB=b.name.startsWith('Unknown_');
 
  if(!unknownA&&!unknownB&&
- norm(a.name)&&
- norm(a.name)===norm(b.name)){
+ norm(a.name)&&norm(a.name)===norm(b.name)){
  return true;
  }
 
- if(!compatibleScore(a.points,b.points)){
- return false;
- }
+ if(!compatibleScore(a.points,b.points))return false;
 
- if(samePlace&&powerMatch){
- return true;
- }
+ if(samePlace&&powerMatch)return true;
 
  if(powerMatch&&nearby&&sim>=.35&&
- !unknownA&&!unknownB){
- return true;
- }
+ !unknownA&&!unknownB)return true;
 
  if(powerMatch&&sim>=.65&&
- !unknownA&&!unknownB){
- return true;
- }
+ !unknownA&&!unknownB)return true;
 
  if(powerMatch&&nearby&&
  typeof a.points==='number'&&
- a.points===b.points){
- return true;
- }
+ a.points===b.points)return true;
 
- // V4.6：名前と戦力の先頭欠落
  if(nearby&&
  missingPowerDigit(a.power,b.power)&&
- missingNameLetter(a.name,b.name)){
- return true;
- }
+ missingNameLetter(a.name,b.name))return true;
 
- // 同じ位置で名前がほぼ一致する場合
  if(samePlace&&sim>=.85&&
- missingPowerDigit(a.power,b.power)){
- return true;
- }
+ missingPowerDigit(a.power,b.power))return true;
 
  return false;
 }
@@ -386,66 +380,45 @@ function vote(values){
 
  let m=new Map();
 
- for(let x of values){
- m.set(x,(m.get(x)||0)+1);
- }
+ for(let x of values)m.set(x,(m.get(x)||0)+1);
 
  return [...m.entries()]
  .sort((a,b)=>b[1]-a[1])[0][0];
 }
 
-// 戦力の桁落ちを補正
 function bestPower(values){
-
  if(!values.length)return null;
 
  let base=vote(values);
 
  let longer=values.filter(x=>
  String(x).length===String(base).length+1&&
- missingPowerDigit(x,base)
- );
+ missingPowerDigit(x,base));
 
- // 実際に認識された長い数値のみ候補にする
- if(longer.length){
  let unique=[...new Set(longer)];
- if(unique.length===1)return unique[0];
- }
 
- return base;
+ return unique.length===1?unique[0]:base;
 }
 
-// 名前の欠落を補正
 function bestName(names){
-
- let valid=names.filter(n=>
- !n.startsWith('Unknown_')
- );
+ let valid=names.filter(n=>!n.startsWith('Unknown_'));
 
  if(!valid.length)valid=names;
 
  let counts=new Map();
 
- for(let n of valid){
- counts.set(n,(counts.get(n)||0)+1);
- }
+ for(let n of valid)counts.set(n,(counts.get(n)||0)+1);
 
- let base=[...counts.entries()]
- .sort((a,b)=>
+ let base=[...counts.entries()].sort((a,b)=>
  b[1]-a[1]||
  norm(b[0]).length-norm(a[0]).length
  )[0][0];
 
  let longer=valid.filter(n=>
  norm(n).length>norm(base).length&&
- missingNameLetter(n,base)
- );
+ missingNameLetter(n,base));
 
- if(longer.length){
- return vote(longer);
- }
-
- return base;
+ return longer.length?vote(longer):base;
 }
 
 function mergeRow(a,b){
@@ -455,8 +428,7 @@ function mergeRow(a,b){
 
  let corrected=
  missingPowerDigit(a.power,b.power)&&
- (missingNameLetter(a.name,b.name)||
- samePosition(a,b));
+ (missingNameLetter(a.name,b.name)||samePosition(a,b));
 
  a.names.push(...b.names);
  a.powers.push(...b.powers);
@@ -464,17 +436,13 @@ function mergeRow(a,b){
  a.observations.push(...b.observations);
 
  a.name=bestName(a.names);
- a.power=corrected||a.corrected||b.corrected?
+ a.corrected=Boolean(corrected||a.corrected||b.corrected);
+
+ a.power=a.corrected?
  bestPower(a.powers):vote(a.powers);
 
- a.corrected=Boolean(
- corrected||a.corrected||b.corrected
- );
-
- let distinct=[...new Set(a.scores)];
-
  a.points=vote(a.scores);
- a.conflict=distinct.length>1;
+ a.conflict=new Set(a.scores).size>1;
 
  if(b.time<a.time||
  (b.time===a.time&&b.y<a.y)){
@@ -485,15 +453,12 @@ function mergeRow(a,b){
  merged++;
 
  if(oldName!==b.name||oldPower!==b.power){
-
  $('log').textContent+=
- `重複統合: ${oldName} (${oldPower}) + ${b.name} (${b.power}) → ${a.name} (${a.power})\n`;
-
+ `統合: ${oldName} (${oldPower}) + ${b.name} (${b.power}) → ${a.name} (${a.power})\n`;
  }
 }
 
 function addRow(n,p,s,t,y){
-
  n=String(n).trim();
 
  if(!n||!norm(n))return false;
@@ -525,16 +490,13 @@ function addRow(n,p,s,t,y){
 }
 
 function deduplicate(){
-
  let changed=true;
 
  while(changed){
-
  changed=false;
  let result=[];
 
  for(let r of data){
-
  let found=result.find(a=>isDuplicate(a,r));
 
  if(found){
@@ -553,38 +515,31 @@ function lines(d){
  return (d.lines||[]).map(l=>({
  text:l.text.trim(),
  y:(l.bbox.y0+l.bbox.y1)/2
- }))
- .filter(l=>l.text)
+ })).filter(l=>l.text)
  .sort((a,b)=>a.y-b.y);
 }
 
 function rememberBoundary(t,y){
-
  if(!boundary||
  t<boundary.time||
  (t===boundary.time&&y<boundary.y)){
-
  boundary={time:t,y:y};
  }
 }
 
 function parseFrame(left,right,t){
-
  let L=lines(left.data);
  let R=lines(right.data);
 
  for(let q of R){
  if(point(q.text)==='--'){
- rememberBoundary(
- t,.22+q.y/(canvas.height*2)
- );
+ rememberBoundary(t,.22+q.y/(canvas.height*2));
  }
  }
 
  for(let i=1;i<L.length;i++){
 
  let p=L[i].text.match(/\d[\d,. ]{5,}\d/);
-
  if(!p)continue;
 
  let power=number(p[0]);
@@ -602,8 +557,7 @@ function parseFrame(left,right,t){
  let candidates=R.filter(q=>
  Math.abs(q.y-center)<canvas.height*.035*2
  ).sort((a,b)=>
- Math.abs(a.y-center)-Math.abs(b.y-center)
- );
+ Math.abs(a.y-center)-Math.abs(b.y-center));
 
  let s=candidates.length?
  point(candidates[0].text):null;
@@ -614,49 +568,111 @@ function parseFrame(left,right,t){
  }
 }
 
+async function readHeaderNumber(w,x,width){
+
+ let candidates=[];
+
+ for(let mode of [1,0]){
+ let r=await w.recognize(
+ crop(x,.145,width,.034,3,mode)
+ );
+
+ let n=number(r.data.text);
+
+ if(n!==null)candidates.push(n);
+ }
+
+ if(!candidates.length)return null;
+
+ if(new Set(candidates).size>1){
+ $('log').textContent+=
+ `ヘッダー数値候補: ${candidates.join(' / ')}\n`;
+ }
+
+ return candidates.sort((a,b)=>
+ String(b).length-String(a).length)[0];
+}
+
 async function header(w){
 
- let a=await w.recognize(
+ await w.setParameters({
+ tessedit_pageseg_mode:'6'
+ });
+
+ let title=await w.recognize(
+ crop(.15,0,.70,.052,3,1)
+ );
+
+ let titleText=title.data.text.replace(/\s/g,'');
+
+ $('log').textContent+='EVENT '+titleText+'\n';
+
+ let event=events.find(e=>e.pattern.test(titleText));
+
+ if(!event){
+ let fallback=await w.recognize(
  crop(.12,0,.76,.12)
  );
 
- let text=a.data.text;
+ event=events.find(e=>
+ e.pattern.test(fallback.data.text.replace(/\s/g,''))
+ );
+ }
 
- $('log').textContent+='HEADER '+text+'\n';
+ if(event){
+ $('event').value=event.name;
+ layout=event.type;
+ }else{
+ layout=null;
+ }
 
- if(/極地|遠征|Polar/i.test(text)){
- $('event').value='Polar';
- }
- else if(/激戦|Frenzy/i.test(text)){
- $('event').value='Frenzy';
- }
- else if(/Void/i.test(text)){
- $('event').value='Void';
- }
+ showFields();
+
+ let date=await w.recognize(
+ crop(.30,.065,.40,.04,3,1)
+ );
+
+ let text=date.data.text.normalize('NFKC');
 
  let m=text.match(
  /(20\d{2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})\s+(\d{1,2})\s*[:：]\s*(\d{2})/
  );
 
  if(m){
+ let month=Number(m[2]);
+ let day=Number(m[3]);
+ let hour=Number(m[4]);
+ let minute=Number(m[5]);
+
+ if(month>=1&&month<=12&&day>=1&&day<=31&&
+ hour<=23&&minute<=59){
  $('date').value=
  `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')} ${m[4].padStart(2,'0')}:${m[5]}`;
  }
+ }
 
- for(const [k,x] of [
- ['participants',.20],
- ['rank',.43],
- ['alliancePoints',.64]
- ]){
+ $('log').textContent+='DATE '+text+'\n';
 
- let d=await w.recognize(
- crop(x,.146,.17,.03)
- );
+ if(!layout)return;
 
- let n=number(d.data.text);
+ await w.setParameters({
+ tessedit_pageseg_mode:'7',
+ tessedit_char_whitelist:'0123456789,'
+ });
+
+ for(const [k,x,width] of layouts[layout]){
+
+ let n=await readHeaderNumber(w,x,width);
 
  if(n!==null)$(k).value=n;
+
+ $('log').textContent+=`${k}: ${n}\n`;
  }
+
+ await w.setParameters({
+ tessedit_char_whitelist:'',
+ tessedit_pageseg_mode:'11'
+ });
 }
 
 function participantCount(){
@@ -665,7 +681,7 @@ function participantCount(){
  ).length;
 }
 
-async function recoverFrame(w,t){
+async function recoverFrame(w,t,includeAbsent=false){
 
  await seek(t);
 
@@ -677,15 +693,14 @@ async function recoverFrame(w,t){
  crop(.65,.22,.23,.75,2,1)
  );
 
- let R=lines(right.data);
-
- for(let q of R){
+ for(let q of lines(right.data)){
 
  if(cancel)break;
 
  let score=point(q.text);
 
- if(typeof score!=='number')continue;
+ if(typeof score!=='number'&&
+ !(includeAbsent&&score==='--'))continue;
 
  let center=.22+q.y/(canvas.height*2);
 
@@ -693,6 +708,14 @@ async function recoverFrame(w,t){
  let bottom=Math.min(.97,center+.043);
 
  if(bottom-top<.04)continue;
+
+ let existing=data.find(r=>
+ r.points===score&&
+ samePosition(r,{time:t,y:center})&&
+ !r.name.startsWith('Unknown_')
+ );
+
+ if(existing)continue;
 
  await w.setParameters({
  tessedit_pageseg_mode:'6'
@@ -702,10 +725,8 @@ async function recoverFrame(w,t){
  crop(.24,top,.41,bottom-top,3,1)
  );
 
- let parts=row.data.text
- .split(/\n/)
- .map(s=>s.trim())
- .filter(Boolean);
+ let parts=row.data.text.split(/\n/)
+ .map(s=>s.trim()).filter(Boolean);
 
  let power=null;
  let name='';
@@ -713,7 +734,6 @@ async function recoverFrame(w,t){
  for(let i=0;i<parts.length;i++){
 
  let m=parts[i].match(/\d[\d,. ]{5,}\d/);
-
  if(!m)continue;
 
  let p=number(m[0]);
@@ -727,26 +747,11 @@ async function recoverFrame(w,t){
 
  if(power===null)continue;
 
- if(!name){
+ if(!name)name='Unknown_'+score+'_'+power;
 
- let existing=data.find(r=>
- r.power===power&&
- r.points===score&&
- samePosition(r,{time:t,y:center})
- );
+ let added=addRow(name,power,score,t,center);
 
- if(existing)continue;
-
- name='Unknown_'+score;
- }
-
- let before=participantCount();
-
- addRow(name,power,score,t,center);
-
- if(participantCount()>before){
- recovered++;
- }
+ if(added)recovered++;
 
  $('log').textContent+=
  `再解析 ${t.toFixed(1)}秒: ${name} ${power} ${score}\n`;
@@ -756,35 +761,45 @@ async function recoverFrame(w,t){
 async function retryParticipants(w){
 
  let official=number($('participants').value);
+ let members=number($('members').value);
 
- if(official===null||
- participantCount()>=official||
- cancel)return;
+ let needParticipants=
+ official!==null&&participantCount()<official;
 
- let limit=boundary?
- Math.min(v.duration,boundary.time+1):
+ let needMembers=
+ members!==null&&data.length<members;
+
+ if(!needParticipants&&!needMembers)return;
+
+ let limit=needMembers?v.duration:
+ boundary?Math.min(v.duration,boundary.time+1):
  v.duration;
 
  for(let t=.1;t<limit&&!cancel;t+=.5){
 
  $('status').textContent=
- `参加者を再解析中 ${t.toFixed(1)} / ${limit.toFixed(1)} 秒`;
+ `再解析中 ${t.toFixed(1)} / ${limit.toFixed(1)} 秒`;
 
- await recoverFrame(w,t);
+ await recoverFrame(w,t,needMembers);
 
  deduplicate();
  render();
 
  $('bar').value=.8+.19*t/limit;
 
- if(participantCount()>=official)break;
+ let pOK=official===null||
+ participantCount()>=official;
+
+ let mOK=members===null||
+ data.length>=members;
+
+ if(pOK&&mOK)break;
  }
 }
 
 function autoFillAbsent(){
 
  autoAbsent=0;
-
  if(!boundary)return;
 
  for(let r of data){
@@ -794,7 +809,6 @@ function autoFillAbsent(){
  (r.time===boundary.time&&r.y>=boundary.y);
 
  if(after&&r.points===null){
-
  r.points='--';
  r.inferred=true;
  autoAbsent++;
@@ -808,36 +822,29 @@ function ordered(){
  typeof r.points==='number'
  ).sort((a,b)=>b.points-a.points);
 
- let unknown=data.filter(r=>
- r.points===null
- ).sort((a,b)=>a.time-b.time||a.y-b.y);
+ let unknown=data.filter(r=>r.points===null)
+ .sort((a,b)=>a.time-b.time||a.y-b.y);
 
- let absent=data.filter(r=>
- r.points==='--'
- ).sort((a,b)=>a.time-b.time||a.y-b.y);
+ let absent=data.filter(r=>r.points==='--')
+ .sort((a,b)=>a.time-b.time||a.y-b.y);
 
  return [...positive,...unknown,...absent];
 }
 
-// 統合できなかった類似行を確認対象にする
 function markPossibleDuplicates(){
 
- for(let r of data){
- r.possibleDuplicate=false;
- }
+ for(let r of data)r.possibleDuplicate=false;
 
  for(let i=0;i<data.length;i++){
  for(let j=i+1;j<data.length;j++){
 
- let a=data[i];
- let b=data[j];
+ let a=data[i],b=data[j];
 
  if(separatePositions(a,b))continue;
 
  let sim=similarity(a.name,b.name);
 
- let samePower=
- a.power!==null&&a.power===b.power;
+ let samePower=a.power!==null&&a.power===b.power;
 
  let powerRelated=
  samePower||missingPowerDigit(a.power,b.power);
@@ -845,7 +852,6 @@ function markPossibleDuplicates(){
  if(compatibleScore(a.points,b.points)&&
  nearbyObservation(a,b)&&
  powerRelated&&sim>=.65){
-
  a.possibleDuplicate=true;
  b.possibleDuplicate=true;
  }
@@ -864,47 +870,68 @@ function needsReview(r){
 function summary(){
 
  let positive=data.filter(r=>
- typeof r.points==='number'&&r.points>0
- ).length;
+ typeof r.points==='number'&&r.points>0).length;
 
  let zero=data.filter(r=>r.points===0).length;
-
  let absent=data.filter(r=>r.points==='--').length;
-
  let unknown=data.filter(needsReview).length;
 
  let official=number($('participants').value);
+ let members=number($('members').value);
+ let alliancePoints=number($('alliancePoints').value);
+
+ let total=data.reduce((sum,r)=>
+ sum+(typeof r.points==='number'?r.points:0),0);
 
  $('summary').textContent=
  `検出 ${data.length}人 / `+
  `得点あり ${positive}人 / `+
  `0点 ${zero}人 / `+
  `不参加 ${absent}人 / `+
- `要確認 ${unknown}人 / `+
- `公式参加者 ${official??'未認識'}人`;
+ `要確認 ${unknown}人`+
+ (official!==null?` / 公式参加者 ${official}人`:'')+
+ (members!==null?` / 公式メンバー ${members}人`:'');
 
  let messages=[];
 
- if(official!==null&&participantCount()!==official){
+ if(!$('event').value){
+ messages.push('イベント未認識');
+ }
 
+ if(!$('date').value){
+ messages.push('開催日時未認識');
+ }
+
+ if(official!==null&&participantCount()!==official){
  messages.push(
  `公式参加者との差：${official-participantCount()}人`
  );
  }
 
- if(unknown>0){
- messages.push('要確認の行があります');
+ if(members!==null&&data.length!==members){
+ messages.push(
+ `公式メンバーとの差：${members-data.length}人`
+ );
  }
+
+ if(unknown>0)messages.push('要確認の行があります');
 
  $('warning').textContent=messages.join(' / ');
 
  let corrected=data.filter(r=>r.corrected).length;
 
+ let totals=` / 個人得点合計 ${total.toLocaleString()}`;
+
+ if(layout==='B'&&alliancePoints!==null){
+ totals+=
+ ` / 公式同盟ポイントとの差（参考） ${(alliancePoints-total).toLocaleString()}`;
+ }
+
  $('recovery').textContent=
  `重複統合 ${merged}回 / `+
  `桁落ち補正 ${corrected}人 / `+
  `再解析復元 ${recovered}人 / `+
- `不参加自動補完 ${autoAbsent}人`;
+ `不参加自動補完 ${autoAbsent}人`+totals;
 }
 
 function render(){
@@ -929,14 +956,12 @@ function render(){
 
  i.value=r[k]??'';
  i.placeholder='未認識';
+ i.disabled=busy;
 
  i.onchange=()=>{
 
- r[k]=k==='name'?
- i.value:
- k==='points'?
- point(i.value):
- number(i.value);
+ r[k]=k==='name'?i.value:
+ k==='points'?point(i.value):number(i.value);
 
  if(k==='name')r.names=[r.name];
 
@@ -963,6 +988,7 @@ function render(){
  let b=document.createElement('button');
 
  b.textContent='×';
+ b.disabled=busy;
 
  b.onclick=()=>{
  data=data.filter(x=>x!==r);
@@ -988,6 +1014,7 @@ $('start').onclick=async()=>{
  recovered=0;
  autoAbsent=0;
  boundary=null;
+ layout=null;
  data=[];
 
  $('start').disabled=true;
@@ -995,10 +1022,9 @@ $('start').onclick=async()=>{
  $('bar').value=0;
  $('log').textContent='';
 
- for(const k in fields){
- $(k).value='';
- }
+ for(const k in fields)$(k).value='';
 
+ showFields();
  render();
 
  let w,h;
@@ -1013,17 +1039,30 @@ $('start').onclick=async()=>{
  throw Error('動画の長さを取得できません');
  }
 
- $('status').textContent='OCR準備中';
+ $('status').textContent='イベント情報を認識中';
 
  h=await Tesseract.createWorker('jpn+eng');
 
  await seek(.1);
  await header(h);
 
+ if(!$('event').value||!$('date').value){
+
+ for(let t of [1.1,2.1]){
+ if(t>=v.duration)continue;
+ await seek(t);
+ await header(h);
+
+ if($('event').value&&$('date').value)break;
+ }
+ }
+
  await h.terminate();
  h=null;
 
- w=await Tesseract.createWorker('eng');
+ $('status').textContent='プレイヤー解析準備中';
+
+ w=await Tesseract.createWorker('eng+jpn');
 
  await w.setParameters({
  tessedit_pageseg_mode:'11'
@@ -1056,27 +1095,11 @@ $('start').onclick=async()=>{
  render();
  }
 
- await w.terminate();
- w=null;
-
  deduplicate();
 
  if(!cancel){
 
- let official=number($('participants').value);
-
- if(official!==null&&
- participantCount()<official){
-
- $('status').textContent='参加者の再解析準備中';
-
- h=await Tesseract.createWorker('jpn+eng');
-
- await retryParticipants(h);
- }
- }
-
- if(!cancel){
+ await retryParticipants(w);
 
  deduplicate();
  autoFillAbsent();
@@ -1088,13 +1111,10 @@ $('start').onclick=async()=>{
  '解析完了。集計結果を確認してください。';
 
  }else{
-
  $('status').textContent='停止しました';
-
  }
 
  }catch(e){
-
  $('status').textContent='エラー: '+e.message;
 
  }finally{
@@ -1113,6 +1133,8 @@ $('start').onclick=async()=>{
 $('stop').onclick=()=>cancel=true;
 
 $('add').onclick=()=>{
+
+ if(busy)return;
 
  data.push({
  name:'',
@@ -1140,6 +1162,7 @@ function matrix(){
  'Event',
  'Date',
  'Participants',
+ 'AllianceMembers',
  'AllianceRank',
  'AlliancePoints',
  'Player',
@@ -1155,11 +1178,8 @@ function matrix(){
  r.name,
  r.power??'',
  r.points??'',
- r.conflict||r.points===null?
- 'Unknown':
- r.points==='--'?
- 'Absent':
- 'Participated',
+ r.conflict||r.points===null?'Unknown':
+ r.points==='--'?'Absent':'Participated',
  needsReview(r)?'YES':'',
  r.inferred?'YES':''
  ])
@@ -1171,9 +1191,8 @@ $('csv').onclick=()=>{
  if(busy)return;
 
  let s=matrix().map(r=>
- r.map(x=>
- '"'+String(x).replaceAll('"','""')+'"'
- ).join(',')
+ r.map(x=>'"'+String(x).replaceAll('"','""')+'"')
+ .join(',')
  ).join('\r\n');
 
  let a=document.createElement('a');
@@ -1199,12 +1218,11 @@ $('copy').onclick=async()=>{
  $('status').textContent='コピーしました';
 
  }catch(e){
-
  alert('コピーできませんでした。');
-
  }
 };
 
+showFields();
 render();
 </script>
 </body>
