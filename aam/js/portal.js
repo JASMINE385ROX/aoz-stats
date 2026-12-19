@@ -1,10 +1,10 @@
 'use strict';
 (()=>{
 const $=id=>document.getElementById(id);
-let current=null;
+let current=null;function tick(){AAMWorldClock.render($('portalWorldClock'),current?.profiles||[])}setInterval(tick,15000);
 function show(report){
  if(report.schema!==1||!Array.isArray(report.events)||typeof report.scope!=='string')throw Error('Invalid report');
- current=report;const selected=$('portalMonth').value,query=$('portalSearch').value.trim().toLowerCase();const root=$('portalStats'),list=$('portalEvents');root.replaceChildren();list.replaceChildren();
+ current=report;tick();const selected=$('portalMonth').value,query=$('portalSearch').value.trim().toLowerCase();const root=$('portalStats'),list=$('portalEvents');root.replaceChildren();list.replaceChildren();
  let p=0,a=0;for(const e of report.events){if(typeof e.event!=='string'||typeof e.date!=='string'||![e.participated,e.absent,e.unknown].every(x=>Number.isSafeInteger(x)&&x>=0))throw Error('Invalid event');p+=e.participated;a+=e.absent}
  function add(root,label,value){const d=document.createElement('div'),l=document.createElement('small'),v=document.createElement('strong');d.className='stat';l.textContent=label;v.textContent=value;d.append(l,v);root.append(d)}
  add(root,'イベント',report.events.length);add(root,'参加率',p+a?(100*p/(p+a)).toFixed(1)+'%':'—');add(root,'延べ参加',p);
