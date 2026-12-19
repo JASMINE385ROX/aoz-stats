@@ -16,7 +16,7 @@ function translate(root){
   const next=source.replace(key,entry[lang]||key);originals.set(n,{source,last:next});if(next!==current)n.nodeValue=next;
  }
 }
-function apply(){document.documentElement.lang=lang;for(const s of document.querySelectorAll('[data-localize]')){s.dir=['ar','he'].includes(lang)?'rtl':'ltr';{s.dir=['ar','he'].includes(lang)?'rtl':'ltr';translate(s)}}}
+function apply(){document.documentElement.lang=lang;for(const s of document.querySelectorAll('[data-localize]')){s.dir=['ar','he'].includes(lang)?'rtl':'ltr';translate(s)}}
 picker.value=lang;picker.onchange=()=>{lang=picker.value;try{localStorage.setItem('aam-ui-language',lang)}catch(e){}apply()};
 const observer=new MutationObserver(()=>apply());for(const s of document.querySelectorAll('[data-localize]'))observer.observe(s,{childList:true,subtree:true,characterData:true});
 apply();
