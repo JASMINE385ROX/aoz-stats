@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AOZ Image Analyzer V2.4</title>
+<title>AOZ Image Analyzer V2.5</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <style>
 body{background:#101827;color:#eef4ff;font:16px system-ui;margin:16px}
@@ -34,7 +34,7 @@ textarea{width:100%;min-height:100px}
 </head>
 <body>
 
-<h1>AOZ Image Analyzer V2.4</h1>
+<h1>AOZ Image Analyzer V2.5</h1>
 
 <section>
 <h2>1. スクリーンショット</h2>
@@ -45,6 +45,7 @@ textarea{width:100%;min-height:100px}
 メンバー数・画像枚数に固定値はありません。
 </small></p>
 <div id="thumbs"></div>
+
 <p><label>
 <input id="autoAbsent" type="checkbox" checked>
 最初の「--」以降をすべて不参加とする
@@ -60,6 +61,11 @@ textarea{width:100%;min-height:100px}
 登録済みプレイヤー名を照合する
 </label></p>
 
+<p><label>
+<input id="useAvatar" type="checkbox" checked>
+プロフィール画像を照合候補の判定に利用する
+</label></p>
+
 <p>
 名前の追加認識言語：
 <select id="nameLanguages">
@@ -73,7 +79,8 @@ textarea{width:100%;min-height:100px}
 </p>
 
 <small>
-広範囲の多言語モードは初回の読み込みに時間がかかります。
+名前は元画像の解像度を利用して再解析します。
+多言語モードは初回の読み込みに時間がかかります。
 特殊記号は認識できた原文を保持します。
 </small>
 
@@ -91,9 +98,9 @@ textarea{width:100%;min-height:100px}
 <h2>2. プレイヤー辞書</h2>
 <p id="dictionaryStatus"></p>
 <small>
-確認した正式名称を保存し、次回のイベントで利用します。
-名前の似ている別人は自動統合しません。
-辞書はこのブラウザ内に保存されます。
+確認した正式名称・戦力履歴・プロフィール画像の特徴を保存します。
+似ている名前や画像だけで別人を自動統合しません。
+V2.4の辞書を引き継ぎます。
 </small>
 
 <p>
@@ -119,6 +126,7 @@ textarea{width:100%;min-height:100px}
 <h2>4. 集計結果</h2>
 <div id="stats" class="stats"></div>
 <p id="warning" class="warn"></p>
+
 <small>
 --：不参加 / 0：参加・得点なし /
 空欄：未認識 / AUTO：自動入力 /
@@ -167,6 +175,7 @@ DICT：辞書補正
 </div>
 
 <script>
+'use strict';
 
 const $=id=>document.getElementById(id);
 const canvas=document.createElement('canvas');
@@ -221,8 +230,14 @@ let previousPage=[],skippedOCR=0;
 let recoveredRows=0,visualDashCount=0,pageGaps=0;
 let nameWorker=null;
 let dictionary=[];
+let originalImage=null;
+let originalURL='';
+let nameChanges=0;
+let avatarMatches=0;
+let namePassComplete=false;
 
-const DICT_KEY='aoz_player_dictionary_v24';
+const DICT_KEY='aoz_player_dictionary_v25';
+const OLD_DICT_KEY='aoz_player_dictionary_v24';
 
 function log(s){
  $('log').textContent+=s+'\n';
@@ -234,22 +249,11 @@ function unique(a){
  ))];
 }
 
-/*
-名前の保存用文字列
-記号・絵文字・上付き文字・結合文字を
-削除・変換しない
-*/
-
 function rawName(s){
  return String(s??'')
   .replace(/[\r\n]+/g,' ')
   .trim();
 }
-
-/*
-V2.3の重複判定用正規化
-正式名称の保存には使用しない
-*/
 
 function norm(s){
  return String(s??'')
@@ -257,11 +261,6 @@ function norm(s){
   .toLowerCase()
   .replace(/[^\p{L}\p{N}]/gu,'');
 }
-
-/*
-辞書照合専用
-記号を含む文字列も比較する
-*/
 
 function nameKey(s){
  return rawName(s)
@@ -310,6 +309,7 @@ function sim(a,b){
 function suffix(a,b,min=5){
  a=String(a??'');
  b=String(b??'');
+
  if(a.length<b.length)[a,b]=[b,a];
 
  return b.length>=min&&
@@ -345,12 +345,23 @@ function vote(a){
  return [...m].sort((a,b)=>b[1]-a[1])[0]?.[0]??null;
 }
 
-/*
-辞書の保存・読み込み
-*/
+function newPlayerId(){
+ return 'P'+Date.now().toString(36)+
+  Math.random().toString(36).slice(2,10);
+}
+
+/* プレイヤー辞書 */
+
+function validAvatar(a){
+ return Array.isArray(a)&&
+  a.length===768&&
+  a.every(v=>Number.isInteger(v)&&v>=0&&v<=16);
+}
 
 function validateDictionary(list){
- if(!Array.isArray(list))throw new Error('辞書形式が不正です');
+ if(!Array.isArray(list)){
+  throw new Error('辞書形式が不正です');
+ }
 
  return list
   .filter(e=>e&&typeof e.name==='string'&&rawName(e.name))
@@ -367,22 +378,29 @@ function validateDictionary(list){
      ?e.powers.map(num)
      :[]
    ).slice(-20),
+   avatars:Array.isArray(e.avatars)
+    ?e.avatars.filter(validAvatar).slice(-5)
+    :[],
    updated:String(e.updated||'')
   }));
 }
 
-function newPlayerId(){
- return 'P'+Date.now().toString(36)+
-  Math.random().toString(36).slice(2,10);
-}
-
 function loadDictionary(){
  try{
+  const saved=localStorage.getItem(DICT_KEY);
+
+  const old=localStorage.getItem(OLD_DICT_KEY);
+
   dictionary=validateDictionary(
-   JSON.parse(localStorage.getItem(DICT_KEY)||'[]')
+   JSON.parse(saved??old??'[]')
   );
+
+  if(saved===null&&old!==null){
+   localStorage.setItem(
+    DICT_KEY,JSON.stringify(dictionary)
+   );
+  }
  }catch(e){
-  dictionary=[];
   log('辞書読み込み失敗：'+e.message);
  }
 }
@@ -395,7 +413,7 @@ function persistDictionary(){
   renderDictionary();
   return true;
  }catch(e){
-  alert('辞書をブラウザに保存できません。バックアップしてください。');
+  alert('辞書を保存できません。バックアップしてください。');
   renderDictionary();
   return false;
  }
@@ -403,21 +421,27 @@ function persistDictionary(){
 
 function renderDictionary(){
  $('dictionaryStatus').textContent=
-  '登録済み：'+dictionary.length+'人';
+  '登録済み：'+dictionary.length+'人 / 画像登録：'+
+  dictionary.filter(e=>e.avatars.length).length+'人';
 
  let root=$('dictionaryList');
  root.replaceChildren();
 
  for(let e of dictionary){
   let p=document.createElement('p');
-
   let input=document.createElement('input');
+
   input.value=e.name;
   input.disabled=busy;
 
   input.onchange=()=>{
    let n=rawName(input.value);
-   if(!n)return;
+
+   if(!n){
+    input.value=e.name;
+    return;
+   }
+
    if(dictionary.some(x=>
     x.id!==e.id&&nameKey(x.name)===nameKey(n)
    )){
@@ -425,22 +449,29 @@ function renderDictionary(){
     input.value=e.name;
     return;
    }
+
    e.name=n;
    e.updated=new Date().toISOString();
+
    persistDictionary();
   };
 
   let info=document.createElement('small');
+
   info.textContent=
-   ' 認識別名：'+e.aliases.join(' / ');
+   ' 認識別名：'+e.aliases.join(' / ')+
+   ' / 画像特徴：'+e.avatars.length+'件';
 
   let del=document.createElement('button');
+
   del.textContent='削除';
   del.disabled=busy;
 
   del.onclick=()=>{
    if(busy)return;
+
    if(!confirm(e.name+'を辞書から削除しますか？'))return;
+
    dictionary=dictionary.filter(x=>x.id!==e.id);
    persistDictionary();
   };
@@ -460,6 +491,32 @@ function observedNames(r){
    ...(o.nameCandidates||[])
   ])
  ].map(rawName));
+}
+
+function avatarDistance(a,b){
+ if(!validAvatar(a)||!validAvatar(b))return 1;
+
+ let sum=0;
+
+ for(let i=0;i<a.length;i++){
+  sum+=Math.abs(a[i]-b[i]);
+ }
+
+ return sum/(a.length*16);
+}
+
+function mergeAvatars(a,b){
+ let result=[...a];
+
+ for(let fp of b){
+  if(!validAvatar(fp))continue;
+
+  if(!result.some(x=>avatarDistance(x,fp)<.025)){
+   result.push(fp);
+  }
+ }
+
+ return result.slice(-5);
 }
 
 function registerName(r){
@@ -482,15 +539,12 @@ function registerName(r){
    name:rawName(r.name),
    aliases:[],
    powers:[],
+   avatars:[],
    updated:''
   };
+
   dictionary.push(e);
  }
-
- /*
- 誤認識候補を無条件に学習しない。
- 正式名と明示確認された原文だけを保存。
- */
 
  let original=rawName(r.originalName);
 
@@ -515,6 +569,12 @@ function registerName(r){
  }
 
  e.powers=unique([...e.powers,r.power]).slice(-20);
+
+ e.avatars=mergeAvatars(
+  e.avatars||[],
+  r.avatars||[]
+ );
+
  e.updated=new Date().toISOString();
 
  r.playerId=e.id;
@@ -565,7 +625,7 @@ $('exportDictionary').onclick=()=>{
  downloadFile(
   JSON.stringify(dictionary,null,2),
   'application/json',
-  'aoz-player-dictionary.json'
+  'aoz-player-dictionary-v25.json'
  );
 };
 
@@ -578,6 +638,7 @@ $('dictionaryFile').onchange=async()=>{
 
  try{
   let file=$('dictionaryFile').files[0];
+
   if(!file)return;
 
   let incoming=validateDictionary(
@@ -597,13 +658,19 @@ $('dictionaryFile').onchange=async()=>{
     existing.aliases=unique([
      ...existing.aliases,...e.aliases
     ]);
+
     existing.powers=unique([
      ...existing.powers,...e.powers
     ]).slice(-20);
+
+    existing.avatars=mergeAvatars(
+     existing.avatars,e.avatars
+    );
    }else{
     if(dictionary.some(x=>x.id===e.id)){
      e.id=newPlayerId();
     }
+
     dictionary.push(e);
    }
   }
@@ -626,9 +693,7 @@ $('clearDictionary').onclick=()=>{
  persistDictionary();
 };
 
-/*
-イベント入力欄
-*/
+/* イベント入力欄 */
 
 for(const [k,l] of Object.entries(fields)){
  let p=document.createElement('p');
@@ -662,6 +727,7 @@ for(const [k,l] of Object.entries(fields)){
    layout=events.find(e=>e[0]===i.value)?.[1]||null;
    showFields();
   }
+
   summary();
  };
 
@@ -695,6 +761,11 @@ function reset(){
  recoveredRows=0;
  visualDashCount=0;
  pageGaps=0;
+ nameChanges=0;
+ avatarMatches=0;
+ namePassComplete=false;
+ originalImage=null;
+ originalURL='';
 
  for(let k in fields)$(k).value='';
 
@@ -763,10 +834,21 @@ $('files').onchange=()=>{
  $('status').textContent=`${files.length}枚選択済み`;
 };
 
+/* 元画像の解像度を維持 */
+
 async function load(f){
- let im=new Image();
- im.src=f.url;
- await im.decode();
+ let im;
+
+ if(originalURL===f.url&&originalImage){
+  im=originalImage;
+ }else{
+  im=new Image();
+  im.src=f.url;
+  await im.decode();
+
+  originalImage=im;
+  originalURL=f.url;
+ }
 
  canvas.width=1003;
  canvas.height=Math.round(
@@ -811,6 +893,7 @@ function crop(x,y,w,h,scale=2,mode=0){
  }
 
  g.putImageData(im,0,0);
+
  return c;
 }
 
@@ -820,6 +903,37 @@ function patch(x,y,w,h,mode=1){
   w/1003,h/canvas.height,
   2.5,mode
  );
+}
+
+function originalPatch(x,y,w,h,scale=4){
+ if(!originalImage){
+  return crop(
+   x/1003,y/canvas.height,
+   w/1003,h/canvas.height,
+   scale,3
+  );
+ }
+
+ const ratio=originalImage.naturalWidth/1003;
+
+ let c=document.createElement('canvas');
+
+ c.width=Math.max(1,Math.round(w*scale));
+ c.height=Math.max(1,Math.round(h*scale));
+
+ let g=c.getContext('2d');
+
+ g.imageSmoothingEnabled=true;
+ g.imageSmoothingQuality='high';
+
+ g.drawImage(
+  originalImage,
+  x*ratio,y*ratio,
+  w*ratio,h*ratio,
+  0,0,c.width,c.height
+ );
+
+ return c;
 }
 
 async function read(w,c,white='',psm='7'){
@@ -837,9 +951,7 @@ async function read(w,c,white='',psm='7'){
  };
 }
 
-/*
-V2.3イベント情報認識
-*/
+/* イベント情報認識 */
 
 async function header(w,page){
  let r=await read(
@@ -926,9 +1038,7 @@ async function header(w,page){
  return true;
 }
 
-/*
-V2.3枠線検出
-*/
+/* 枠線検出 */
 
 function detectOriginal(){
  let h=canvas.height;
@@ -1055,9 +1165,7 @@ function detect(){
  return ys.sort((a,b)=>a-b);
 }
 
-/*
-V2.3重複判定
-*/
+/* 重複判定 */
 
 function fingerprint(y){
  let c=document.createElement('canvas');
@@ -1277,10 +1385,7 @@ function chooseNumeric(results,parser){
  };
 }
 
-/*
-V2.3の初回名前・戦力認識
-重複判定の精度を維持するため変更しない
-*/
+/* 基本名前・戦力認識 */
 
 async function readIdentity(w,y){
  let n=await read(w,patch(244,y+25,400,40));
@@ -1332,9 +1437,7 @@ async function readIdentity(w,y){
  };
 }
 
-/*
-V2.3横線画像認識
-*/
+/* 横線画像認識 */
 
 function detectDash(y){
  const x0=645;
@@ -1467,6 +1570,37 @@ async function readScore(w,y){
  };
 }
 
+/* プロフィール画像特徴 */
+
+function avatarFingerprint(y){
+ let source=originalPatch(
+  116,y+24,96,80,1
+ );
+
+ let c=document.createElement('canvas');
+
+ c.width=16;
+ c.height=16;
+
+ let g=c.getContext('2d');
+
+ g.drawImage(source,0,0,16,16);
+
+ let p=g.getImageData(0,0,16,16).data;
+
+ let result=[];
+
+ for(let i=0;i<p.length;i+=4){
+  result.push(
+   Math.round(p[i]/16),
+   Math.round(p[i+1]/16),
+   Math.round(p[i+2]/16)
+  );
+ }
+
+ return result;
+}
+
 function makeRow(o){
  return {
   id:++sequence,
@@ -1481,6 +1615,7 @@ function makeRow(o){
   scores:o.auto||o.points===null?[]:[o.points],
   scoreCandidates:o.scoreCandidates||[],
   fp:o.fp,
+  avatars:o.avatar?[o.avatar]:[],
   nameConfidence:o.nameConfidence,
   powerConfidence:o.powerConfidence,
   scoreConfidence:o.scoreConfidence,
@@ -1492,6 +1627,7 @@ function makeRow(o){
   nameReview:false,
   dictionaryMatched:false,
   dictionarySuggestions:[],
+  avatarSuggestion:false,
   playerId:'',
   nameRegistered:false,
   low:o.nameConfidence<75||
@@ -1505,6 +1641,10 @@ function combine(a,b){
  a.names.push(...b.names);
  a.powers.push(...b.powers);
  a.scores.push(...b.scores);
+
+ a.avatars=mergeAvatars(
+  a.avatars||[],b.avatars||[]
+ );
 
  a.nameCandidates=unique([
   ...(a.nameCandidates||[]),
@@ -1592,6 +1732,7 @@ function beginAbsent(page,y,row){
  if(absentMode)return;
 
  let index=data.indexOf(row);
+
  if(index<0)return;
 
  absentMode=true;
@@ -1664,9 +1805,7 @@ function finalizeAbsent(){
  }
 }
 
-/*
-V2.3ページ解析
-*/
+/* 基本ページ解析 */
 
 async function parse(w,page){
  let ys=detect();
@@ -1694,12 +1833,18 @@ async function parse(w,page){
 
   updateTimer();
 
+  let avatar=avatarFingerprint(y);
   let known=overlap.get(j);
 
   if(known&&!known.obs.some(o=>o.page===page)){
    known.obs.push({
-    page,y,fp,overlap:true,auto:known.auto
+    page,y,fp,avatar,
+    overlap:true,auto:known.auto
    });
+
+   known.avatars=mergeAvatars(
+    known.avatars||[],[avatar]
+   );
 
    merged++;
    skippedOCR+=3;
@@ -1751,7 +1896,7 @@ async function parse(w,page){
   }
 
   let observation={
-   page,y,fp,...identity,
+   page,y,fp,avatar,...identity,
    points:score.points,
    scoreConfidence:score.confidence,
    scoreCandidates:score.candidates,
@@ -1805,31 +1950,54 @@ async function parse(w,page){
  previousPage=pageRows;
 }
 
-/*
-V2.4 名前専用高精度画像
-上下左右を広めに取得
-上付き文字・装飾文字の欠落対策
-*/
+/* V2.5 名前専用高解像度処理 */
 
-function namePatch(y,mode=1){
- let c=crop(
-  238/1003,
-  (y+15)/canvas.height,
-  405/1003,
-  49/canvas.height,
-  4,
-  mode
+function namePatchV25(y,mode=0){
+ let c=originalPatch(
+  238,y+15,405,49,4
  );
 
+ let g=c.getContext('2d');
+ let im=g.getImageData(0,0,c.width,c.height);
+
+ for(let i=0;i<im.data.length;i+=4){
+  let r=im.data[i];
+  let gr=im.data[i+1];
+  let b=im.data[i+2];
+
+  let light=r*.299+gr*.587+b*.114;
+
+  let green=
+   gr>80&&
+   gr>r*1.15&&
+   gr>b*1.10;
+
+  let ink=false;
+
+  if(mode===0)ink=light>125||green;
+  if(mode===1)ink=light>90||green;
+  if(mode===2)ink=Math.min(r,gr,b)>110||green;
+  if(mode===3)ink=Math.max(r,gr,b)>155||green;
+
+  im.data[i]=im.data[i+1]=im.data[i+2]=ink?0:255;
+ }
+
+ g.putImageData(im,0,0);
+
  let padded=document.createElement('canvas');
- padded.width=c.width+48;
- padded.height=c.height+48;
 
- let g=padded.getContext('2d');
+ padded.width=c.width+64;
+ padded.height=c.height+64;
 
- g.fillStyle='#ffffff';
- g.fillRect(0,0,padded.width,padded.height);
- g.drawImage(c,24,24);
+ let pg=padded.getContext('2d');
+
+ pg.fillStyle='#ffffff';
+
+ pg.fillRect(
+  0,0,padded.width,padded.height
+ );
+
+ pg.drawImage(c,32,32);
 
  return padded;
 }
@@ -1847,16 +2015,50 @@ function nameQuality(s){
  return -penalty;
 }
 
-function chooseName(candidates,original){
- let valid=candidates
-  .map(c=>({
-   text:rawName(c.text),
-   confidence:c.confidence||0,
-   source:c.source||''
-  }))
-  .filter(c=>c.text);
+function chooseNameV25(candidates,original){
+ let groups=new Map();
 
- if(!valid.length){
+ for(let c of candidates){
+  let text=rawName(c.text);
+
+  if(!text)continue;
+
+  let key=text.normalize('NFC');
+
+  if(!groups.has(key)){
+   groups.set(key,{
+    text,
+    confidence:0,
+    sources:new Set(),
+    pages:new Set()
+   });
+  }
+
+  let g=groups.get(key);
+
+  g.confidence=Math.max(
+   g.confidence,c.confidence||0
+  );
+
+  g.sources.add(c.source||'');
+
+  if(Number.isInteger(c.page)){
+   g.pages.add(c.page);
+  }
+ }
+
+ let ranked=[...groups.values()]
+  .map(g=>({
+   ...g,
+   quality:
+    g.confidence+
+    Math.min(Math.max(g.sources.size-1,0),3)*5+
+    Math.min(Math.max(g.pages.size-1,0),2)*8+
+    nameQuality(g.text)
+  }))
+  .sort((a,b)=>b.quality-a.quality);
+
+ if(!ranked.length){
   return {
    name:original,
    confidence:0,
@@ -1865,47 +2067,13 @@ function chooseName(candidates,original){
   };
  }
 
- let groups=new Map();
-
- for(let c of valid){
-  let key=c.text.normalize('NFC');
-
-  if(!groups.has(key)){
-   groups.set(key,{
-    text:c.text,
-    count:0,
-    confidence:0,
-    sources:new Set()
-   });
-  }
-
-  let g=groups.get(key);
-  g.count++;
-  g.confidence=Math.max(g.confidence,c.confidence);
-  g.sources.add(c.source);
- }
-
- let ranked=[...groups.values()].map(g=>({
-  ...g,
-  quality:g.confidence+
-   Math.min(g.count-1,3)*8+
-   nameQuality(g.text)
- }));
-
- ranked.sort((a,b)=>b.quality-a.quality);
-
  let best=ranked[0];
  let second=ranked[1];
 
- /*
- 読み取り候補が食い違う場合、
- 根拠が弱い変更は自動採用しない
- */
-
  let reliable=
   best.confidence>=85&&
-  best.count>=2&&
-  (!second||best.quality-second.quality>=8);
+  best.sources.size>=2&&
+  (!second||best.quality-second.quality>=10);
 
  let chosen=reliable||!original
   ?best.text:original;
@@ -1914,16 +2082,16 @@ function chooseName(candidates,original){
 
  return {
   name:chosen,
-  confidence:chosenGroup?.confidence||best.confidence,
-  review:ranked.length>1||best.confidence<85,
+  confidence:chosenGroup?.confidence||0,
+  review:
+   ranked.length>1||
+   best.confidence<85||
+   !chosen,
   candidates:ranked.map(g=>g.text)
  };
 }
 
-/*
-全行の名前を再解析
-人数・戦力・得点は変更しない
-*/
+/* 名前追加解析 */
 
 async function enhanceAllNames(baseWorker){
  let languages=$('nameLanguages').value;
@@ -1933,7 +2101,7 @@ async function enhanceAllNames(baseWorker){
  try{
   nameWorker=await Tesseract.createWorker(languages);
  }catch(e){
-  issues.push('追加言語の読み込み失敗：基本OCRで名前を再確認');
+  issues.push('追加言語読み込み失敗：基本OCRを使用');
   log(e.message);
   nameWorker=null;
  }
@@ -1947,6 +2115,8 @@ async function enhanceAllNames(baseWorker){
   $('status').textContent=
    `名前高精度解析 ${i+1}/${data.length}人`;
 
+  $('bar').value=.75+.24*(i/data.length);
+
   updateTimer();
 
   r.originalName=r.name;
@@ -1955,7 +2125,7 @@ async function enhanceAllNames(baseWorker){
    {
     text:r.name,
     confidence:r.nameConfidence,
-    source:'original'
+    source:'base'
    }
   ];
 
@@ -1964,15 +2134,11 @@ async function enhanceAllNames(baseWorker){
     candidates.push({
      text:o.name,
      confidence:o.nameConfidence,
-     source:'page'+o.page
+     source:'base-page-'+o.page,
+     page:o.page
     });
    }
   }
-
-  /*
-  最初と最後の観測画像を利用。
-  同じ画像は二重に選ばない。
-  */
 
   let observations=r.obs.length>1
    ?[r.obs[0],r.obs[r.obs.length-1]]
@@ -1987,30 +2153,85 @@ async function enhanceAllNames(baseWorker){
     loadedPage=o.page;
    }
 
-   let a=await read(worker,namePatch(o.y,1),'','7');
+   let a=await read(
+    worker,namePatchV25(o.y,0),'','7'
+   );
 
    candidates.push({
-    ...a,source:'wide-'+o.page
+    ...a,
+    source:'original-'+o.page+'-0',
+    page:o.page
    });
 
-   if(
+   if(cancel)break;
+
+   let b=await read(
+    worker,namePatchV25(o.y,1),'','7'
+   );
+
+   candidates.push({
+    ...b,
+    source:'original-'+o.page+'-1',
+    page:o.page
+   });
+
+   let difficult=
     !a.text||
     a.confidence<90||
+    rawName(a.text)!==rawName(b.text)||
     rawName(a.text)!==rawName(r.originalName)||
-    /[^\p{L}\p{N}\s]/u.test(r.originalName)
-   ){
-    let b=await read(worker,namePatch(o.y,2),'','7');
+    /[^\p{L}\p{N}\s]/u.test(r.originalName);
+
+   if(difficult&&!cancel){
+    let c=await read(
+     worker,namePatchV25(o.y,2),'','7'
+    );
 
     candidates.push({
-     ...b,source:'soft-'+o.page
+     ...c,
+     source:'original-'+o.page+'-2',
+     page:o.page
+    });
+   }
+
+   if(difficult&&!cancel){
+    let d=await read(
+     baseWorker,namePatchV25(o.y,3),'','7'
+    );
+
+    candidates.push({
+     ...d,
+     source:'base-high-'+o.page,
+     page:o.page
+    });
+   }
+
+   if(
+    difficult&&!cancel&&
+    candidates.every(c=>c.confidence<85)
+   ){
+    let e=await read(
+     worker,namePatchV25(o.y,0),'','13'
+    );
+
+    candidates.push({
+     ...e,
+     source:'raw-line-'+o.page,
+     page:o.page
     });
    }
   }
 
-  let result=chooseName(candidates,r.originalName);
+  if(cancel)break;
+
+  let result=chooseNameV25(
+   candidates,r.originalName
+  );
 
   r.name=result.name;
   r.nameConfidence=result.confidence;
+
+  if(r.name!==r.originalName)nameChanges++;
 
   r.nameCandidates=unique([
    ...observedNames(r),
@@ -2031,12 +2252,11 @@ async function enhanceAllNames(baseWorker){
    ' / 候補：'+r.nameCandidates.join(' | ')
   );
  }
+
+ namePassComplete=!cancel;
 }
 
-/*
-V2.4 プレイヤー辞書照合
-名前の類似度だけで自動確定しない
-*/
+/* 辞書・プロフィール画像照合 */
 
 function powerSupport(r,e){
  if(r.power===null||!r.power)return false;
@@ -2046,10 +2266,24 @@ function powerSupport(r,e){
  );
 }
 
-function dictionaryMatches(r){
- let names=observedNames(r);
+function bestAvatarDistance(r,e){
+ if(!$('useAvatar').checked)return 1;
 
- names=unique([r.name,...names]);
+ let best=1;
+
+ for(let a of r.avatars||[]){
+  for(let b of e.avatars||[]){
+   best=Math.min(best,avatarDistance(a,b));
+  }
+ }
+
+ return best;
+}
+
+function dictionaryMatches(r){
+ let names=unique([
+  r.name,...observedNames(r)
+ ]);
 
  let results=[];
 
@@ -2077,17 +2311,27 @@ function dictionaryMatches(r){
   }
 
   let power=powerSupport(r,e);
+  let avatar=bestAvatarDistance(r,e);
+  let imageSupport=avatar<.055;
 
-  if(exact||candidateExact||similarity>=.70){
+  if(
+   exact||
+   candidateExact||
+   similarity>=.70||
+   (imageSupport&&power)
+  ){
    results.push({
     entry:e,
     exact,
     candidateExact,
     similarity,
     power,
+    avatar,
+    imageSupport,
     score:
      (exact?100:candidateExact?90:similarity*80)+
-     (power?5:0)
+     (power?5:0)+
+     (imageSupport?12:0)
    });
   }
  }
@@ -2103,6 +2347,7 @@ function applyDictionary(){
  for(let r of data){
   r.dictionarySuggestions=[];
   r.dictionaryMatched=false;
+  r.avatarSuggestion=false;
   r.playerId='';
 
   let matches=dictionaryMatches(r);
@@ -2113,17 +2358,32 @@ function applyDictionary(){
    .slice(0,5)
    .map(m=>m.entry.name);
 
+  if(matches.some(m=>m.imageSupport)){
+   r.avatarSuggestion=true;
+   avatarMatches++;
+  }
+
   let exact=matches.filter(m=>m.exact);
 
   /*
-  自動補正は登録済み正式名または
-  確認済み別名との完全一致のみ。
-
-  類似名・戦力は候補表示に使用する。
+  画像一致・戦力一致・類似名だけでは
+  プレイヤーを自動確定しない。
   */
 
   if(exact.length===1){
-   proposals.push({row:r,entry:exact[0].entry});
+   let e=exact[0].entry;
+
+   let otherStrong=matches.some(m=>
+    m.entry.id!==e.id&&
+    m.imageSupport&&m.power&&m.candidateExact
+   );
+
+   if(otherStrong){
+    r.nameReview=true;
+    continue;
+   }
+
+   proposals.push({row:r,entry:e});
   }else{
    r.nameReview=true;
   }
@@ -2151,11 +2411,6 @@ function applyDictionary(){
   r.playerId=p.entry.id;
   r.nameRegistered=true;
 
-  /*
-  辞書一致でも画像確認が必要な場合は
-  要確認を残す
-  */
-
   if(r.dictionaryMatched){
    log(
     '辞書補正：'+r.originalName+' → '+r.name
@@ -2164,9 +2419,7 @@ function applyDictionary(){
  }
 }
 
-/*
-V2.3要確認処理
-*/
+/* 要確認処理 */
 
 function review(){
  for(let r of data){
@@ -2267,8 +2520,10 @@ function summary(){
   ['未認識得点',unknown.length+'人'],
   ['要確認',data.filter(needs).length+'人'],
   ['名前要確認',data.filter(r=>r.nameReview&&!r.confirmed).length+'人'],
+  ['名前再解析補正',nameChanges+'人'],
   ['辞書補正',data.filter(r=>r.dictionaryMatched).length+'人'],
   ['辞書照合済み',data.filter(r=>r.playerId).length+'人'],
+  ['画像照合候補',avatarMatches+'人'],
   ['重複統合',merged+'回'],
   ['枠線補完',recoveredRows+'行'],
   ['横線画像認識',visualDashCount+'回'],
@@ -2355,9 +2610,7 @@ function summary(){
  $('warning').textContent=unique(m).join(' / ');
 }
 
-/*
-元画像・名前候補確認
-*/
+/* 元画像・名前候補確認 */
 
 async function preview(r){
  if(busy)return;
@@ -2376,8 +2629,12 @@ async function preview(r){
  $('previewContent').append(original);
 
  let edit=document.createElement('input');
+
  edit.value=r.name;
  edit.style.width='100%';
+ edit.dir='auto';
+ edit.autocapitalize='off';
+ edit.spellcheck=false;
 
  let save=document.createElement('button');
  save.textContent='この名前に修正';
@@ -2397,6 +2654,7 @@ async function preview(r){
 
   review();
   render();
+
   $('preview').hidden=true;
  };
 
@@ -2409,8 +2667,10 @@ async function preview(r){
 
  for(let n of candidates){
   let b=document.createElement('button');
+
   b.textContent=n;
   b.onclick=()=>{edit.value=n};
+
   $('previewContent').append(b);
  }
 
@@ -2419,12 +2679,6 @@ async function preview(r){
 
   await load(files[o.page]);
 
-  let c=crop(
-   .10,o.y/canvas.height,
-   .80,126/canvas.height,
-   1.5,3
-  );
-
   let label=document.createElement('p');
 
   label.textContent=
@@ -2432,9 +2686,20 @@ async function preview(r){
    (o.auto?' / 自動入力':'');
 
   let im=document.createElement('img');
-  im.src=c.toDataURL('image/png');
 
-  $('previewContent').append(label,im);
+  im.src=originalPatch(
+   100,o.y,800,126,2
+  ).toDataURL('image/png');
+
+  let nameImage=document.createElement('img');
+
+  nameImage.src=originalPatch(
+   238,o.y+15,405,49,4
+  ).toDataURL('image/png');
+
+  $('previewContent').append(
+   label,im,nameImage
+  );
  }
 }
 
@@ -2461,6 +2726,7 @@ function render(){
   };
 
   let check=document.createElement('input');
+
   check.type='checkbox';
   check.checked=selected.has(r.id);
   check.disabled=busy;
@@ -2539,6 +2805,7 @@ function render(){
    r.dictionaryMatched?'DICT':'',
    r.nameRegistered?'辞書登録名':'',
    r.confirmed?'確認済み':'',
+   r.avatarSuggestion?'画像照合候補':'',
    r.nameReview&&!r.confirmed
     ?'名前要確認':'',
    r.dictionarySuggestions?.length&&!r.confirmed
@@ -2560,12 +2827,15 @@ function render(){
   let controls=cell('');
 
   let view=document.createElement('button');
+
   view.textContent='画像・名前候補';
   view.disabled=busy||!r.obs.length;
   view.onclick=()=>preview(r);
+
   controls.append(view);
 
   let ok=document.createElement('button');
+
   ok.textContent='確認済';
   ok.disabled=busy;
 
@@ -2578,12 +2848,14 @@ function render(){
    r.confirmed=true;
    r.conflict=false;
    r.nameReview=false;
+
    render();
   };
 
   controls.append(ok);
 
   let register=document.createElement('button');
+
   register.textContent='名前登録';
   register.disabled=busy;
 
@@ -2603,6 +2875,7 @@ function render(){
   controls.append(register);
 
   let del=document.createElement('button');
+
   del.textContent='削除';
   del.disabled=busy;
 
@@ -2656,6 +2929,7 @@ $('merge').onclick=()=>{
  first.nameReview=true;
 
  selected.clear();
+
  review();
  render();
 };
@@ -2675,6 +2949,7 @@ $('add').onclick=()=>{
   powers:[],
   scores:[],
   scoreCandidates:[],
+  avatars:[],
   nameConfidence:0,
   powerConfidence:0,
   scoreConfidence:0,
@@ -2687,6 +2962,7 @@ $('add').onclick=()=>{
   nameReview:true,
   dictionaryMatched:false,
   dictionarySuggestions:[],
+  avatarSuggestion:false,
   playerId:'',
   nameRegistered:false
  });
@@ -2707,8 +2983,10 @@ function setBusy(value){
  for(let id of [
   'start','files','autoAbsent',
   'enhanceNames','useDictionary','nameLanguages',
+  'useAvatar',
   'saveConfirmed','exportDictionary',
-  'importDictionary','clearDictionary'
+  'importDictionary','clearDictionary',
+  'merge','add','csv','copy'
  ]){
   $(id).disabled=value;
  }
@@ -2720,16 +2998,7 @@ function setBusy(value){
  render();
 }
 
-/*
-解析開始
-
-第1段階：V2.3集計
-第2段階：名前専用追加解析
-第3段階：プレイヤー辞書照合
-
-第2・第3段階では人数・戦力・得点を
-変更しない
-*/
+/* 解析開始 */
 
 $('start').onclick=async()=>{
  if(busy||!files.length)return;
@@ -2796,17 +3065,29 @@ $('start').onclick=async()=>{
    }
 
    /*
-   名前追加解析の失敗時も
-   V2.3の集計結果は保持する
+   名前追加解析の前に集計結果を保護する。
+   名前処理で人数・戦力・得点を変更しない。
    */
+
+   let snapshot=data.map(r=>({
+    id:r.id,
+    power:r.power,
+    points:r.points,
+    auto:r.auto
+   }));
 
    if($('enhanceNames').checked){
     try{
      await enhanceAllNames(w);
     }catch(e){
-     issues.push('名前追加解析が途中で終了：'+e.message);
+     issues.push(
+      '名前追加解析が途中で終了：'+e.message
+     );
+
      log(e.stack||e.message);
     }
+   }else{
+    namePassComplete=true;
    }
 
    if(!cancel){
@@ -2815,14 +3096,42 @@ $('start').onclick=async()=>{
     issues.push('名前追加解析を停止しました');
    }
 
+   if(data.length!==snapshot.length){
+    throw new Error('基本集計の人数に変化が発生しました');
+   }
+
+   for(let i=0;i<data.length;i++){
+    let r=data[i];
+    let saved=snapshot[i];
+
+    if(r.id!==saved.id){
+     throw new Error('基本集計の行順に変化が発生しました');
+    }
+
+    if(
+     r.power!==saved.power||
+     r.points!==saved.points||
+     r.auto!==saved.auto
+    ){
+     r.power=saved.power;
+     r.points=saved.points;
+     r.auto=saved.auto;
+
+     issues.push('基本集計値を保護・復元しました');
+    }
+   }
+
+   log('基本集計保護確認：人数・戦力・得点');
+
    complete=true;
    review();
 
    $('bar').value=1;
 
-   $('status').textContent=cancel
-    ?'基本集計完了・名前追加解析停止'
-    :'解析完了。結果を確認してください';
+   $('status').textContent=
+    namePassComplete&&!cancel
+     ?'解析完了。結果を確認してください'
+     :'基本集計完了・名前追加解析未完了';
 
   }else{
    $('status').textContent='停止しました';
@@ -2832,6 +3141,8 @@ $('start').onclick=async()=>{
   complete=baseComplete;
 
   $('status').textContent='エラー：'+e.message;
+  issues.push(e.message);
+
   log(e.stack||e.message);
 
  }finally{
@@ -2849,6 +3160,9 @@ $('start').onclick=async()=>{
    log('OCR終了エラー：'+e.message);
   }
 
+  originalImage=null;
+  originalURL='';
+
   $('timer').textContent=
    '解析時間：'+
    Math.floor((Date.now()-startedAt)/1000)+'秒';
@@ -2858,12 +3172,12 @@ $('start').onclick=async()=>{
  }
 };
 
-$('stop').onclick=()=>{cancel=true};
+$('stop').onclick=()=>{
+ cancel=true;
+ $('status').textContent='停止処理中';
+};
 
-/*
-CSV・表出力
-V2.3の13列を維持
-*/
+/* CSV・表出力：従来の13列を維持 */
 
 function matrix(){
  return [
@@ -2975,7 +3289,7 @@ $('csv').onclick=()=>{
  downloadFile(
   '\ufeff'+s,
   'text/csv;charset=utf-8',
-  'aoz-event-v24.csv'
+  'aoz-event-v25.csv'
  );
 };
 
