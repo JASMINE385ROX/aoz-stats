@@ -24,13 +24,13 @@ const AAMDB=(()=>{
   const es=tx.objectStore('events');if(replace)es.put(event);else es.add(event);
   const ps=tx.objectStore('players');
   for(const p of event.players.filter(p=>p.playerId)){
-   const q=ps.get(p.playerId);q.onsuccess=()=>{const old=q.result||{id:p.playerId,names:[],firstSeen:event.date};const names=[...new Set([...old.names,p.name])];ps.put({...old,names,lastSeen:old.lastSeen&&old.lastSeen>event.date?old.lastSeen:event.date,firstSeen:old.firstSeen<event.date?old.firstSeen:event.date})};
+   const q=ps.get(p.playerId);q.onsuccess=()=>{const old=q.result||{id:p.playerId,names:[],firstSeen:event.date};const names=[...new Set([...(old.names||[]),p.name])];ps.put({...old,names,lastSeen:old.lastSeen&&old.lastSeen>event.date?old.lastSeen:event.date,firstSeen:old.firstSeen<event.date?old.firstSeen:event.date})};
   }
  });
  const setDisplayName=(id,displayName)=>transaction(['players'],'readwrite',tx=>{const store=tx.objectStore('players'),q=store.get(id);q.onsuccess=()=>{const old=q.result||{id,names:[],firstSeen:'',lastSeen:''};store.put({...old,displayName})}});
  const updateMember=(id,fields)=>transaction(['players'],'readwrite',tx=>{const store=tx.objectStore('players'),q=store.get(id);q.onsuccess=()=>{const old=q.result||{id,names:[],firstSeen:'',lastSeen:''};store.put({...old,...fields,id})}});
  const restore=payload=>transaction(['events','players','cities'],'readwrite',tx=>{for(const key of ['events','players','cities']){const store=tx.objectStore(key);store.clear();for(const record of payload[key])store.add(record)}});
- const updateMembers=records=>transaction(['players'],'readwrite',tx=>{const store=tx.objectStore('players');for(const {id,...fields} of records){const q=store.get(id);q.onsuccess=()=>store.put({...q.result,...fields,id})}});
+ const updateMembers=records=>transaction(['players'],'readwrite',tx=>{const store=tx.objectStore('players');for(const {id,...fields} of records){const q=store.get(id);q.onsuccess=()=>store.put({names:[],...q.result,...fields,id})}});
  const saveCity=city=>transaction(['cities'],'readwrite',tx=>tx.objectStore('cities').put(city));
  return {all,get,remove,saveEvent,setDisplayName,updateMember,updateMembers,saveCity,restore};
 })();
