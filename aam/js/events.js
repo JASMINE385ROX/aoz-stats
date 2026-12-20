@@ -76,7 +76,7 @@
   status('保存イベント：'+list.length+'件（このブラウザ内）');
  }
  el('saveEvent').onclick=async()=>{try{
-  notice('');if(!exportOK())return;const e=snapshot();const old=await AAMDB.get('events',e.id);
+  notice('');if(!exportOK())return;const e=snapshot();e.players=await AAMMembers.matchRows(e.players);const old=await AAMDB.get('events',e.id);
   if(old&&!confirm('同じ開催日時のイベントを上書きしますか？'))return;
   if(!old){const nearby=(await AAMDB.all('events')).filter(x=>x.nation===e.nation&&x.alliance===e.alliance&&x.event===e.event&&x.date.slice(0,10)===e.date.slice(0,10));if(nearby.length&&!confirm('同日に同じ種類のイベントが保存されています：'+nearby.map(x=>x.date).join(', ')+'。別イベントとして保存しますか？'))return;}
   await AAMDB.saveEvent(e,!!old);await refresh();notice('✓ 保存完了'+(e.draft?'（要確認）':''));window.dispatchEvent(new Event('aam-history-changed'));
