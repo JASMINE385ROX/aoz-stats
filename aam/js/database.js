@@ -32,6 +32,15 @@ const AAMDB=(()=>{
  const restore=payload=>transaction(['events','players','cities','schedules'],'readwrite',tx=>{for(const key of ['events','players','cities','schedules']){if(key==='schedules'&&payload[key]===undefined)continue;const store=tx.objectStore(key);store.clear();for(const record of payload[key]||[])store.add(record)}});
  const updateMembers=records=>transaction(['players'],'readwrite',tx=>{const store=tx.objectStore('players');for(const {id,...fields} of records){const q=store.get(id);q.onsuccess=()=>store.put({names:[],...q.result,...fields,id})}});
  const registerBatch=(before,after,records)=>transaction(['events','players'],'readwrite',tx=>{const es=tx.objectStore('events'),ps=tx.objectStore('players');for(const e of before){const q=es.get(e.id);q.onsuccess=()=>{if(JSON.stringify(q.result)!==JSON.stringify(e))tx.abort()}}for(const e of after)es.put(e);for(const p of records){const q=ps.get(p.id);q.onsuccess=()=>{const old=q.result||{};ps.put({...p,...old,id:p.id,names:[...new Set([...(old.names||[]),...p.names])],canonicalName:old.canonicalName||p.canonicalName})}}});
+ const mergeMembers=(from,to)=>transaction(['events','players','cities'],'readwrite',tx=>{
+ if(!from||!to||from===to)throw Error('Invalid merge');
+ const ps=tx.objectStore('players'),es=tx.objectStore('events'),cs=tx.objectStore('cities');
+ const a=ps.getAll(),b=es.getAll(),c=cs.getAll();
+ c.onsuccess=()=>{const source=a.result.find(p=>p.id===from),target=a.result.find(p=>p.id===to);if(!source||!target||source.primaryMemberId||target.primaryMemberId||a.result.some(p=>p.primaryMemberId===from)||c.result.some(x=>JSON.stringify(x).includes(from))||b.result.some(e=>e.players.some(p=>p.playerId===from)&&e.players.some(p=>p.playerId===to))){tx.abort();return}
+ for(const e of b.result)if(e.players.some(p=>p.playerId===from))es.put({...e,players:e.players.map(p=>p.playerId===from?{...p,playerId:to}:p)});
+ ps.put({...target,names:[...new Set([...(target.names||[]),...(source.names||[]),source.canonicalName].filter(Boolean))],publicAllowed:target.publicAllowed!==false&&source.publicAllowed!==false,mergeHistory:[...(target.mergeHistory||[]),{at:new Date().toISOString(),source}]});ps.delete(from);
+ };
+ });
  const saveCity=city=>transaction(['cities'],'readwrite',tx=>tx.objectStore('cities').put(city));
- const saveSchedule=r=>transaction(['schedules'],'readwrite',tx=>tx.objectStore('schedules').put(r));return {registerBatch,saveSchedule,all,get,remove,saveEvent,setDisplayName,updateMember,updateMembers,saveCity,restore};
+ const saveSchedule=r=>transaction(['schedules'],'readwrite',tx=>tx.objectStore('schedules').put(r));return {mergeMembers,registerBatch,saveSchedule,all,get,remove,saveEvent,setDisplayName,updateMember,updateMembers,saveCity,restore};
 })();
