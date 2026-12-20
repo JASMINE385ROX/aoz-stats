@@ -2,6 +2,15 @@
 const AAMMembers=(()=>{
  const el=id=>document.getElementById(id);
  async function names(){return new Map((await AAMDB.all('players')).map(p=>[p.id,p.displayName||p.canonicalName||'']))}
+ async function matchRows(rows){
+ const index=new Map(),add=(name,id)=>{if(!name)return;if(!index.has(name))index.set(name,new Set());index.get(name).add(id)};
+ const records=await AAMDB.all('players'),inactive=new Set(records.filter(p=>['left','transferred'].includes(p.status)).map(p=>p.id));
+ for(const p of records)for(const n of [p.canonicalName,...(p.names||[])])add(n,p.id);
+ for(const p of dictionary)for(const n of [p.name,...(p.aliases||[])])add(n,p.id);
+ const used=new Set(rows.map(p=>p.playerId).filter(Boolean)),counts=new Map();
+ const candidates=rows.map(p=>{const ids=index.get(p.name);if(p.playerId||p.review||p.identityConflict||ids?.size!==1)return null;const id=[...ids][0];if(inactive.has(id)||used.has(id))return null;counts.set(id,(counts.get(id)||0)+1);return id});
+ return rows.map((p,i)=>candidates[i]&&counts.get(candidates[i])===1?{...p,playerId:candidates[i]}:p);
+ }
  async function refresh(){
   const records=await AAMDB.all('players'),map=new Map(records.map(p=>[p.id,p]));
   for(const p of dictionary){const old=map.get(p.id)||{id:p.id,names:[]};map.set(p.id,{...old,canonicalName:old.canonicalName||p.name,names:[...new Set([...(old.names||[]),p.name,...(p.aliases||[])].filter(Boolean))]})}
@@ -52,9 +61,10 @@ const AAMMembers=(()=>{
  }
  const count=document.createElement('p');const countLabel=document.createElement('span');countLabel.textContent='在籍人数 / 在籍都市 / 全登録';const countValue=document.createElement('strong');countValue.id='memberRosterCount';const pendingLabel=document.createElement('span');pendingLabel.textContent='未登録候補';const pendingCount=document.createElement('strong');pendingCount.id='memberPendingCount';count.append(countLabel,' : ',countValue,' · ',pendingLabel,' : ',pendingCount);el('memberMasterList').before(count);const exportButton=document.createElement('button');exportButton.id='memberRosterExport';exportButton.textContent='全メンバーCSV';exportButton.onclick=()=>exportRoster().catch(e=>el('memberMasterStatus').textContent=e.message);el('memberMasterRefresh').after(exportButton);
  const batchButton=document.createElement('button');batchButton.id='memberBatch';batchButton.textContent='確認済み行の新規登録候補を選択';const batchPanel=document.createElement('div');batchPanel.id='memberBatchPanel';el('memberMasterList').before(batchButton,batchPanel);
+ const reconcile=document.createElement('button');reconcile.textContent='保存イベントを自動照合';reconcile.onclick=async()=>{try{if(busy)throw Error('解析中は変更できません');const before=[],after=[];let count=0;for(const e of await AAMDB.all('events')){const players=await matchRows(e.players);const n=players.filter((p,i)=>p.playerId&&!e.players[i].playerId).length;if(n){before.push(e);after.push({...e,players});count+=n}}if(!count){el('memberMasterStatus').textContent='新たに照合できる確認済み行はありません';return}if(!confirm(count+'行を既存IDに紐付けますか？'))return;await AAMDB.registerBatch(before,after,[]);window.dispatchEvent(new Event('aam-history-changed'));el('memberMasterStatus').textContent=count+'行を照合しました'}catch(e){el('memberMasterStatus').textContent=e.message}};el('memberMasterRefresh').after(reconcile);
  const run=()=>refresh().catch(e=>el('memberMasterStatus').textContent=e.message);
  el('memberMasterAdd').onclick=async()=>{try{const name=el('memberNewName').value.trim();if(!name)return;if(busy)throw Error('解析中は登録できません');if(dictionary.some(p=>p.name===name||p.aliases.includes(name)))throw Error('辞書に同名の登録があります');const id=newPlayerId();const next=validateDictionary([...dictionary,{id,name}]);localStorage.setItem(DICT_KEY,JSON.stringify(next));dictionary=next;renderDictionary();await AAMDB.updateMember(id,{names:[name],canonicalName:name,status:'active',publicAllowed:true});el('memberNewName').value='';run();window.dispatchEvent(new Event('aam-member-changed'))}catch(e){el('memberMasterStatus').textContent=e.message}};
  el('memberMasterBulk').onclick=async()=>{try{await AAMDB.updateMembers([...el('memberMasterList').children].filter(x=>x.memberFields).map(x=>x.memberFields()));el('memberMasterStatus').textContent='✓ 一括保存しました';window.dispatchEvent(new Event('aam-member-changed'))}catch(e){el('memberMasterStatus').textContent=e.message}};
  el('memberMasterRefresh').onclick=run;el('memberMasterFilter').oninput=run;window.addEventListener('aam-history-changed',run);run();
- return {names,allowed:async()=>new Set((await AAMDB.all('players')).filter(p=>p.publicAllowed===false).map(p=>p.id))};
+ return {names,matchRows,allowed:async()=>new Set((await AAMDB.all('players')).filter(p=>p.publicAllowed===false).map(p=>p.id))};
 })();
