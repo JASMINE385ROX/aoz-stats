@@ -37,10 +37,19 @@ const AAMDB=(()=>{
  const ps=tx.objectStore('players'),es=tx.objectStore('events'),cs=tx.objectStore('cities');
  const a=ps.getAll(),b=es.getAll(),c=cs.getAll();
  c.onsuccess=()=>{const source=a.result.find(p=>p.id===from),target=a.result.find(p=>p.id===to);if(!source||!target||source.primaryMemberId||target.primaryMemberId||a.result.some(p=>p.primaryMemberId===from)||c.result.some(x=>JSON.stringify(x).includes(from))||b.result.some(e=>e.players.some(p=>p.playerId===from)&&e.players.some(p=>p.playerId===to))){tx.abort();return}
- for(const e of b.result)if(e.players.some(p=>p.playerId===from))es.put({...e,players:e.players.map(p=>p.playerId===from?{...p,playerId:to}:p)});
- ps.put({...target,names:[...new Set([...(target.names||[]),...(source.names||[]),source.canonicalName].filter(Boolean))],publicAllowed:target.publicAllowed!==false&&source.publicAllowed!==false,mergeHistory:[...(target.mergeHistory||[]),{at:new Date().toISOString(),source}]});ps.delete(from);
+ const before=b.result.filter(e=>e.players.some(p=>p.playerId===from));const after=before.map(e=>({...e,players:e.players.map(p=>p.playerId===from?{...p,playerId:to}:p)}));for(const e of after)es.put(e);
+ const merged={...target,names:[...new Set([...(target.names||[]),...(source.names||[]),source.canonicalName].filter(Boolean))],publicAllowed:target.publicAllowed!==false&&source.publicAllowed!==false,timezonePublic:target.timezonePublic===true&&source.timezonePublic===true,firstSeen:[source.firstSeen,target.firstSeen].filter(Boolean).sort()[0]||'',lastSeen:[source.lastSeen,target.lastSeen].filter(Boolean).sort().at(-1)||'',mergeHistory:[...(target.mergeHistory||[]),{at:new Date().toISOString(),source,target,before,after}]};ps.put(merged);ps.delete(from);
+ };
+ });
+ const undoMerge=id=>transaction(['players','events','cities'],'readwrite',tx=>{
+ const ps=tx.objectStore('players'),es=tx.objectStore('events'),cs=tx.objectStore('cities'),p=ps.getAll(),e=es.getAll(),c=cs.getAll();
+ c.onsuccess=()=>{const current=p.result.find(x=>x.id===id),h=current?.mergeHistory?.at(-1);
+ if(!h?.target||!Array.isArray(h.before)||!Array.isArray(h.after)||p.result.some(x=>x.id===h.source.id||x.primaryMemberId===h.source.id)||c.result.some(x=>JSON.stringify(x).includes(h.source.id))){tx.abort();return}
+ const expected={...h.target,names:[...new Set([...(h.target.names||[]),...(h.source.names||[]),h.source.canonicalName].filter(Boolean))],publicAllowed:h.target.publicAllowed!==false&&h.source.publicAllowed!==false,timezonePublic:h.target.timezonePublic===true&&h.source.timezonePublic===true,firstSeen:[h.source.firstSeen,h.target.firstSeen].filter(Boolean).sort()[0]||'',lastSeen:[h.source.lastSeen,h.target.lastSeen].filter(Boolean).sort().at(-1)||'',mergeHistory:[...(h.target.mergeHistory||[]),h]};
+ if(JSON.stringify(current)!==JSON.stringify(expected)||h.after.some(x=>JSON.stringify(e.result.find(y=>y.id===x.id))!==JSON.stringify(x))||e.result.some(x=>x.players.some(y=>y.playerId===h.source.id))){tx.abort();return}
+ for(const x of h.before)es.put(x);ps.put(h.target);ps.add(h.source);
  };
  });
  const saveCity=city=>transaction(['cities'],'readwrite',tx=>tx.objectStore('cities').put(city));
- const saveSchedule=r=>transaction(['schedules'],'readwrite',tx=>tx.objectStore('schedules').put(r));return {mergeMembers,registerBatch,saveSchedule,all,get,remove,saveEvent,setDisplayName,updateMember,updateMembers,saveCity,restore};
+ const saveSchedule=r=>transaction(['schedules'],'readwrite',tx=>tx.objectStore('schedules').put(r));return {undoMerge,mergeMembers,registerBatch,saveSchedule,all,get,remove,saveEvent,setDisplayName,updateMember,updateMembers,saveCity,restore};
 })();
